@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<script src="auth-guard.js"></script><!-- login required: no session -> login page -->
+<script src="error-log.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hub Report Card</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--border:#e2e8f0;--border2:#cbd5e1;--text:#0f172a;--text2:#334155;--muted:#64748b;--muted2:#94a3b8;--red:#dc2626;--blue:#2563eb;--green:#16a34a;--amber:#d97706;--font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;overflow-y:auto;background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;-webkit-font-smoothing:antialiased}
+.wrap{padding:20px 24px}
+h1{font-size:20px;margin:0;font-weight:700}
+.psub{color:var(--muted);font-size:12px;margin:3px 0 16px;max-width:1000px;line-height:1.5}
+.bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 16px;margin-bottom:16px}
+.bar label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;font-weight:600;margin-right:6px}
+select{padding:5px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;background:#fff;color:var(--text);font-family:inherit}
+select:focus{outline:none;border-color:var(--red)}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--text2);font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit}
+.btn:hover{border-color:var(--border2);background:#f8fafc}.btn[disabled]{opacity:.55;cursor:default}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}.btn.pri:hover{background:#b91c1c}
+.spacer{flex:1}.muted{color:var(--muted);font-size:11.5px}.err{color:var(--red)}
+.tabs{display:flex;gap:22px;border-bottom:1px solid var(--border);margin:0 0 16px}
+.tab{background:none;border:none;padding:10px 2px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.active{color:var(--red);border-bottom-color:var(--red)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;margin-bottom:18px;box-shadow:0 1px 3px rgba(0,0,0,.04);overflow:hidden}
+.card-hd{padding:12px 16px;border-bottom:1px solid var(--border);font-weight:700;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.scroll{overflow-x:auto}
+.msg{padding:28px;text-align:center;color:var(--muted)}.msg b{color:var(--text)}
+.banner{border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;line-height:1.5;display:flex;gap:8px;align-items:flex-start}
+.banner.live{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af}.banner.pub{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534}
+/* overview table */
+table.ov{width:100%;border-collapse:collapse}
+table.ov th,table.ov td{padding:8px 10px;text-align:center;border-bottom:1px solid var(--border);white-space:nowrap;font-size:12.5px}
+table.ov th{background:#eef2f7;color:var(--text2);font-size:10px;text-transform:uppercase;letter-spacing:.03em;font-weight:700;cursor:pointer}
+table.ov th .tg{display:block;font-size:9px;font-weight:600;color:var(--muted);text-transform:none;letter-spacing:0;margin-top:2px}
+table.ov td.l,table.ov th.l{text-align:left}
+table.ov tr.hr{cursor:pointer}table.ov tr.hr:hover td{filter:brightness(.97)}
+.hn{font-weight:700;font-size:13.5px}.cs{color:var(--muted2);font-size:11px}
+td.s-on{background:#dcfce7;color:#14532d;font-weight:700}td.s-watch{background:#fef3c7;color:#78350f;font-weight:700}td.s-off{background:#fee2e2;color:#7f1d1d;font-weight:700}td.s-na{background:#f8fafc;color:var(--muted2)}
+.cnt{font-weight:800}
+.legend{display:flex;gap:14px;align-items:center;font-size:11.5px;color:var(--muted);padding:10px 16px;border-top:1px solid var(--border);flex-wrap:wrap}
+.lg{width:14px;height:10px;display:inline-block;border-radius:2px;margin-right:4px;vertical-align:middle}
+/* the report card */
+.rc{background:#fff;border:1px solid var(--border);border-radius:12px;padding:26px 30px;max-width:1040px;margin:0 auto 18px;color:#0f172a}
+.rc-top{font-size:10.5px;letter-spacing:.09em;color:#64748b;text-transform:uppercase;font-weight:600}
+.rc-hd{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:2px solid #0f172a;padding:6px 0 12px;margin-bottom:14px;flex-wrap:wrap}
+.rc-hd h2{margin:4px 0 0;font-size:26px;font-weight:800;letter-spacing:-.01em}
+.rc-meta{font-size:11.5px;color:#475569;text-align:right;line-height:1.55}
+.rc-sum{font-size:14px;line-height:1.55;margin:0 0 16px}.rc-sum b.r{color:#dc2626}
+.rc-lb{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11.5px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:7px 12px;margin:-4px 0 16px}
+.rc-lb b{color:#0f172a}
+.rc-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}
+.tile{border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;position:relative;min-height:128px}
+.tile .tl{font-size:10.5px;letter-spacing:.06em;color:#475569;text-transform:uppercase;font-weight:700;padding-right:70px;line-height:1.35}
+.tile .pl{position:absolute;top:10px;right:10px;font-size:11px;font-weight:700;border-radius:999px;padding:1px 9px;background:#fff}
+.pl.on{border:1px solid #16a34a;color:#15803d}.pl.watch{border:1px solid #d97706;color:#b45309}.pl.off{border:1px solid #dc2626;color:#dc2626}.pl.na{border:1px solid #cbd5e1;color:#64748b}
+.tile .tv{font-size:26px;font-weight:800;margin-top:6px;letter-spacing:-.01em}.tile .tv small{font-size:13px;font-weight:500;color:#64748b;letter-spacing:0}
+.tile .tt{font-size:12px;margin-top:3px;color:#0f172a}.tile .tt span{color:#475569}
+.tile .tx{font-size:11.5px;color:#64748b;margin-top:3px;line-height:1.45}
+.tile.pend{border-style:dashed;background:#f8fafc}.tile.pend .tl{padding-right:96px}.tile.pend .tv{font-size:15px;color:#64748b}
+.tile.miss{background:#f1f5f9;border-color:#e2e8f0}.tile.miss .tx{color:#334155;font-size:12px;line-height:1.55}
+.rc-cols{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-bottom:6px}
+.rc-sec{border-top:1px solid #cbd5e1;padding-top:12px;margin-bottom:20px}
+.rc-sec h3{font-size:14px;margin:0 0 8px;font-weight:800}
+.wk{display:flex;gap:10px;align-items:flex-end;height:120px;margin:6px 0 4px}
+.wk .b{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;height:100%;text-align:center}
+.wk .b .v{font-weight:800;font-size:13px;margin-bottom:3px}.wk .b .br{background:#3f6fb0;border-radius:3px 3px 0 0}.wk .b.last .br{background:#d4584a}
+.wkl{display:flex;gap:10px;font-size:11px;color:#64748b;text-align:center}.wkl span{flex:1}
+.rc-sec p{margin:8px 0 0;font-size:12.5px;line-height:1.55;color:#334155}
+.rc-sec ul{margin:6px 0 0 16px;padding:0;font-size:12.5px;line-height:1.6;color:#334155}
+table.rt{width:100%;border-collapse:collapse;font-size:12.5px}
+table.rt th{text-align:left;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:#475569;font-weight:700;padding:6px 6px;border-bottom:1.5px solid #0f172a}
+table.rt td{padding:6px 6px;border-bottom:1px solid #e2e8f0}
+table.rt th.r,table.rt td.r{text-align:right}
+table.rt td.bad{color:#dc2626;font-weight:700}
+.rc-act h3{font-size:14px;margin:0 0 6px;font-weight:800;text-transform:uppercase;letter-spacing:.01em}
+table.at td{padding:9px 6px;vertical-align:top}
+table.at td.m{font-weight:800;width:11%}table.at td.o{width:9%}
+.own{display:inline-block;border:1px solid #cbd5e1;border-radius:999px;padding:0 9px;font-size:11px;color:#334155;white-space:nowrap}
+table.at td.f{border-bottom:1px dashed #94a3b8}
+.sig{display:flex;gap:26px;margin:26px 0 10px;font-size:11.5px;color:#475569}.sig div{flex:1;border-top:1px solid #94a3b8;padding-top:5px}
+.src{font-size:10.5px;color:#64748b;line-height:1.55;margin-top:10px}
+.dim{color:#94a3b8}
+@media (max-width:900px){.rc-tiles{grid-template-columns:repeat(2,1fr)}.rc-cols{grid-template-columns:1fr}.rc{padding:18px 16px}.rc-meta{text-align:left}}
+@media (max-width:560px){.rc-tiles{grid-template-columns:1fr}.rc-sec,.rc-act{overflow-x:auto}table.rt{min-width:520px}.rc-hd h2{font-size:22px}}
+@media print{
+  @page{size:A4 portrait;margin:11mm}
+  html,body{background:#fff;height:auto;overflow:visible;font-size:11px}
+  .wrap{padding:0}h1,.psub,.bar,.tabs,#msg,.banner,.noprint,#tab-ov{display:none!important}
+  #tab-card{display:block!important}
+  .rc{border:none;border-radius:0;padding:0;max-width:none;margin:0}
+  .rc-tiles{grid-template-columns:repeat(4,1fr);gap:8px}.rc-cols{grid-template-columns:1fr 1fr;gap:18px}
+  .tile{break-inside:avoid;min-height:0;padding:8px 10px}.tile .tv{font-size:20px}.rc-hd h2{font-size:22px}
+  .rc-sec,.rc-act,table.rt tr{break-inside:avoid}
+}
+</style></head>
+<body>
+<div class="wrap">
+<h1>Hub Report Card</h1>
+<div class="psub">One standard monthly report card for every service hub: the same measures, targets and layout everywhere, so each hub can be reviewed against its targets and tracked month on month. Pick a month, see all hubs side by side, or open one hub's card to print or save as a PDF. Finished months are published once and then stay frozen.</div>
+<div class="bar">
+  <span><label>Month</label><select id="month" onchange="onMonth()"></select></span>
+  <span id="hubwrap" style="display:none"><label>Hub</label><select id="hub" onchange="onHub()"></select></span>
+  <span class="spacer"></span>
+  <span id="status" class="muted"></span>
+  <button class="btn" id="btn-pub" style="display:none" onclick="publishMonth()"><i class="ti ti-send"></i> Publish this month</button>
+  <button class="btn pri noprint" id="btn-print" style="display:none" onclick="printCard()"><i class="ti ti-printer"></i> Print / save as PDF</button>
+</div>
+<div id="msg"></div>
+<div id="main" style="display:none">
+  <div class="tabs"><button class="tab active" id="tabbtn-ov" onclick="showTab('ov')">All hubs</button><button class="tab" id="tabbtn-card" onclick="showTab('card')">Hub card</button></div>
+  <div id="banner"></div>
+  <div id="tab-ov"><div class="card"><div class="card-hd"><span>Every hub against its targets</span><span class="muted">Click a column to sort · click a hub to open its card</span></div><div class="scroll"><table class="ov" id="ov"></table></div>
+    <div class="legend"><span><i class="lg" style="background:#dcfce7"></i>On track: meets the target</span><span><i class="lg" style="background:#fef3c7"></i>Watch: within <span id="watchpct">5</span>% of the target</span><span><i class="lg" style="background:#fee2e2"></i>Off track</span><span><i class="lg" style="background:#f8fafc;border:1px solid #e2e8f0"></i>No data</span></div></div>
+    <div class="muted" style="margin:-6px 4px 18px;line-height:1.55">Service quality (T2 + T3) is not in this view yet: it needs the RRR dashboard definition. Targets are proposed and can be changed in the database table <b>report_card_targets</b> without touching this page.</div></div>
+  <div id="tab-card" style="display:none"><div id="card"></div></div>
+</div>
+</div>
+<script>
+const SB='https://fuslpeyhpmofzijrotkb.supabase.co';
+const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ1c2xwZXlocG1vZnppanJvdGtiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg3NDg0NDgsImV4cCI6MjA5NDMyNDQ0OH0.IGtWV-bus0Tc1i3z7hWuFZEda06q8L31YyBgiOFujbs';
+var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+var MONTH_LIST=[], OV=null, CARD={}, TAB='ov', SORT={k:'count',dir:-1};
+// the six measures that have data today (service quality T2+T3 follows once its definition is in)
+var M=[{k:'oos_pct',lbl:'AVG OOS',col:'OOS %',dec:1,suf:'%'},{k:'csat_pct',lbl:'CSAT (4★+5★)',col:'CSAT',dec:1,suf:'%'},{k:'tyre_pct',lbl:'TYRE PRESSURE ADHERENCE',col:'Tyre pressure',dec:1,suf:'%'},{k:'prod_per_day',lbl:'TECHNICIAN PRODUCTIVITY',col:'Productivity',dec:1,suf:''},{k:'audit_score',lbl:'HUB AUDIT SCORE',col:'Hub audit',dec:0,suf:''},{k:'refurb_pct',lbl:'REFURB SAVING',col:'Refurb saving',dec:1,suf:'%'}];
+function sessionToken(){ try{ var s=JSON.parse(localStorage.getItem('sb_session')||sessionStorage.getItem('sb_session')||'{}'); return s.access_token||ANON; }catch(e){ return ANON; } }
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function nf(n){return (n==null?0:Number(n)).toLocaleString('en-IN');}
+function num(v){return (v===null||v===undefined||v==='')?null:Number(v);}
+function f1(v,d){return v==null?'—':Number(v).toFixed(d==null?1:d);}
+function inr(n){return '₹'+nf(Math.round(Number(n)||0));}
+function monthLabel(ym){return MONTHS[+ym.slice(5,7)-1]+' '+ym.slice(0,4);}
+function fmtD(s){var d=new Date(String(s).slice(0,10)+'T00:00:00Z');return d.getUTCDate()+' '+MONTHS[d.getUTCMonth()].slice(0,3)+' '+d.getUTCFullYear();}
+function dmon(s){var d=new Date(String(s).slice(0,10)+'T00:00:00Z');return d.getUTCDate()+' '+MONTHS[d.getUTCMonth()].slice(0,3);}
+async function rpc(fn,body){
+  var r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+sessionToken(),'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+  if(r.status===401||r.status===403){ var e=new Error('denied'); e.denied=true; throw e; }
+  if(!r.ok){ var t=''; try{ t=(await r.json()).message||''; }catch(x){} var e2=new Error(t||('HTTP '+r.status)); e2.http=r.status; throw e2; }
+  return r.json();
+}
+function noAccess(){ document.getElementById('main').style.display='none'; document.getElementById('status').textContent=''; document.getElementById('msg').innerHTML='<div class="card"><div class="msg"><b>You don\'t have access to the Hub Report Card.</b><br>It uses the same access as the Hub Leaderboard. Ask an admin to switch that on for you.</div></div>'; }
+function fail(e,what){ document.getElementById('status').innerHTML='<span class="err">Could not load</span>'; document.getElementById('msg').innerHTML='<div class="card"><div class="msg err">Could not load '+esc(what)+' ('+esc(e.message)+'). Please try again.</div></div>'; }
+// ---------- start ----------
+async function init(){
+  document.getElementById('status').textContent='Loading…';
+  try{
+    MONTH_LIST=await rpc('list_report_card_months',{}); if(!MONTH_LIST||!MONTH_LIST.length) throw new Error('no months yet');
+    var sel=document.getElementById('month'); sel.innerHTML=MONTH_LIST.map(function(m){return '<option value="'+m.month+'">'+monthLabel(m.month)+(m.current?' (so far)':(m.published_hubs>0?' · published':''))+'</option>';}).join('');
+    var h=location.hash.replace('#',''), q={}; h.split('&').forEach(function(p){var a=p.split('=');if(a[0])q[a[0]]=decodeURIComponent(a[1]||'');});
+    if(q.m&&MONTH_LIST.some(function(m){return m.month===q.m;})) sel.value=q.m;
+    await loadMonth(q.hub||null, q.v==='card');
+  }catch(e){ if(e.denied) return noAccess(); fail(e,'the report card'); }
+}
+async function loadMonth(hubWanted, openCard){
+  var ym=document.getElementById('month').value; document.getElementById('status').textContent='Loading…'; document.getElementById('msg').innerHTML='';
+  try{
+    OV=await rpc('get_report_card_overview',{p_month:ym}); CARD={};
+    document.getElementById('main').style.display=''; document.getElementById('watchpct').textContent=OV.watch_pct==null?5:OV.watch_pct;
+    var hs=document.getElementById('hub'); var prev=hubWanted||hs.value; hs.innerHTML=(OV.hubs||[]).map(function(h){return '<option value="'+esc(h.hub)+'">'+esc(h.hub)+' · '+esc(h.city)+'</option>';}).join('');
+    if(prev&&(OV.hubs||[]).some(function(h){return h.hub===prev;})) hs.value=prev;
+    renderBanner(); renderOverview(); updateButtons();
+    showTab(openCard?'card':TAB==='card'&&hs.value?'card':'ov', true);
+    var p=OV.period; document.getElementById('status').textContent=monthLabel(p.month)+' · '+dmon(p.from)+' – '+dmon(p.to)+(OV.published?' · published':' · live');
+  }catch(e){ if(e.denied) return noAccess(); fail(e,'the overview'); }
+}
+function onMonth(){ loadMonth(null,false); }
+function onHub(){ if(TAB==='card') loadCard(); setHash(); }
+function setHash(){ var ym=document.getElementById('month').value, h=document.getElementById('hub').value; try{ history.replaceState(null,'','#m='+ym+(TAB==='card'?'&hub='+encodeURIComponent(h)+'&v=card':'')); }catch(e){} }
+function showTab(t,quiet){
+  TAB=t; document.getElementById('tab-ov').style.display=t==='ov'?'':'none'; document.getElementById('tab-card').style.display=t==='card'?'':'none';
+  document.getElementById('tabbtn-ov').className='tab'+(t==='ov'?' active':''); document.getElementById('tabbtn-card').className='tab'+(t==='card'?' active':'');
+  document.getElementById('hubwrap').style.display=t==='card'?'':'none'; updateButtons(); setHash();
+  if(t==='card') loadCard();
+}
+function updateButtons(){
+  var finished=OV&&OV.period&&!OV.period.in_progress, pub=OV&&OV.published;
+  document.getElementById('btn-pub').style.display=(finished&&!pub)?'':'none';
+  document.getElementById('btn-print').style.display=TAB==='card'?'':'none';
+}
+function renderBanner(){
+  var p=OV.period, b=document.getElementById('banner');
+  if(OV.published) b.innerHTML='<div class="banner pub"><i class="ti ti-circle-check" style="font-size:16px"></i><div><b>Published.</b> These figures were frozen on '+fmtD(OV.published_at)+' and will not change.</div></div>';
+  else if(p.in_progress) b.innerHTML='<div class="banner live"><i class="ti ti-clock" style="font-size:16px"></i><div><b>Month in progress.</b> Live figures to '+fmtD(p.to)+'. The card is published automatically on the 2nd of next month.</div></div>';
+  else b.innerHTML='<div class="banner live"><i class="ti ti-info-circle" style="font-size:16px"></i><div><b>Not published yet.</b> Live figures for the whole month. Use <b>Publish this month</b> to freeze them.</div></div>';
+}
+// ---------- overview ----------
+function tgt(k){ var t=OV.targets&&OV.targets[k]; if(!t) return ''; return (t.direction==='low'?'≤':'≥')+Number(t.target).toFixed(t.decimals>0&&t.target%1?t.decimals:0)+(t.unit&&t.unit.indexOf(' ')!==0?t.unit:''); }
+function renderOverview(){
+  var hubs=(OV.hubs||[]).map(function(h){ var c=0,t=0; M.forEach(function(m){ var s=h.s&&h.s[m.k]; if(s){ t++; if(s==='on') c++; } }); return {h:h,count:c,total:t}; });
+  hubs.sort(function(a,b){ var k=SORT.k, av, bv; if(k==='hub'){ av=a.h.hub; bv=b.h.hub; return SORT.dir*(av<bv?-1:av>bv?1:0); } if(k==='count'){ av=a.total>=3?a.count/a.total:-1; bv=b.total>=3?b.count/b.total:-1; if(av===bv){ av=-(a.h.rank||99); bv=-(b.h.rank||99);} } else if(k==='rank'){ av=-(a.h.rank||99); bv=-(b.h.rank||99); } else { av=num(a.h.v&&a.h.v[k]); bv=num(b.h.v&&b.h.v[k]); var low=OV.targets&&OV.targets[k]&&OV.targets[k].direction==='low'; if(av==null) av=-1e9; if(bv==null) bv=-1e9; if(low){ av=-av; bv=-bv; } } return SORT.dir*(av-bv); });
+  var head='<thead><tr><th class="l" onclick="sortBy(\'hub\')">Hub</th><th onclick="sortBy(\'rank\')">Leaderboard rank</th>'+M.map(function(m){return '<th onclick="sortBy(\''+m.k+'\')">'+esc(m.col)+'<span class="tg">'+esc(tgt(m.k))+'</span></th>';}).join('')+'<th onclick="sortBy(\'count\')">On track<span class="tg">of the measures with data</span></th></tr></thead>';
+  var rows=hubs.map(function(x){ var h=x.h;
+    var cells=M.map(function(m){ var v=num(h.v&&h.v[m.k]), s=h.s&&h.s[m.k]; return '<td class="s-'+(s||'na')+'">'+(v==null?'—':f1(v,m.dec)+m.suf)+'</td>'; }).join('');
+    return '<tr class="hr" onclick="openHub(\''+esc(h.hub).replace(/\'/g,'\\\'')+'\')"><td class="l"><div class="hn">'+esc(h.hub)+'</div><div class="cs">'+esc(h.city)+'</div></td><td>'+(h.rank==null?'<span class="dim">—</span>':'#'+h.rank+' <span class="cs">of '+(OV.hubs.filter(function(y){return y.rank!=null;}).length)+'</span>')+'</td>'+cells+'<td class="cnt">'+(x.total?x.count+' / '+x.total:'—')+'</td></tr>'; }).join('');
+  document.getElementById('ov').innerHTML=head+'<tbody>'+rows+'</tbody>';
+}
+function sortBy(k){ if(SORT.k===k) SORT.dir=-SORT.dir; else { SORT.k=k; SORT.dir=-1; } renderOverview(); }
+function openHub(h){ document.getElementById('hub').value=h; showTab('card'); window.scrollTo(0,0); }
+// ---------- one card ----------
+async function loadCard(){
+  var ym=document.getElementById('month').value, hub=document.getElementById('hub').value; if(!hub) return;
+  var key=ym+'|'+hub, box=document.getElementById('card');
+  if(CARD[key]){ renderCard(CARD[key]); return; }
+  box.innerHTML='<div class="card"><div class="msg">Loading '+esc(hub)+'…</div></div>';
+  try{ var c=await rpc('get_hub_report_card',{p_month:ym,p_hub:hub}); CARD[key]=c; if(document.getElementById('month').value===ym&&document.getElementById('hub').value===hub) renderCard(c); }
+  catch(e){ if(e.denied) return noAccess(); box.innerHTML='<div class="card"><div class="msg err">Could not load the card ('+esc(e.message)+').</div></div>'; }
+}
+function tgtLong(c,k){ var t=c.targets&&c.targets[k]; if(!t) return ''; var d=t.decimals>0&&t.target%1?t.decimals:0; return 'Target '+(t.direction==='low'?'≤':'≥')+Number(t.target).toFixed(d)+(t.unit&&t.unit.indexOf(' ')!==0?t.unit:''); }
+function pill(s){ var w={on:'On track',watch:'Watch',off:'Off track'}[s]; return s?'<span class="pl '+s+'">'+w+'</span>':'<span class="pl na">No data</span>'; }
+function cmp(c,k,which){ var m=c.metrics&&c.metrics[k]; if(!m) return ''; var v=which==='city'?m.city:m.network; if(v==null) return ''; var mm=M.filter(function(x){return x.k===k;})[0]; return (which==='city'?c.city:'Network')+' '+f1(v,mm.dec)+mm.suf; }
+function renderCard(c){
+  var p=c.period, mon=monthLabel(p.month), nxt=(function(){var y=+p.month.slice(0,4),m=+p.month.slice(5,7);m++;if(m>12){m=1;y++;}return {y:y,m:m};})(), due='5 '+MONTHS[nxt.m-1]+' '+nxt.y;
+  var mt=c.metrics||{}, vals=M.map(function(m){return {m:m,v:num(mt[m.k]&&mt[m.k].value),s:mt[m.k]&&mt[m.k].status};}), withData=vals.filter(function(x){return x.s;}), off=withData.filter(function(x){return x.s==='off';}), watch=withData.filter(function(x){return x.s==='watch';});
+  // headline
+  var line=esc(c.hub)+' is ';
+  if(!withData.length) line+='not rated on any measure yet this month.';
+  else if(off.length===withData.length) line+='<b class="r">below target on all '+withData.length+' measures</b> this month';
+  else if(!off.length&&!watch.length) line+='<b>on track on all '+withData.length+' measures</b> this month';
+  else line+='<b class="r">below target on '+(off.length+watch.length)+' of '+withData.length+' measures</b> this month';
+  if(withData.length&&watch.length&&(off.length+watch.length)>0){ var best=watch.slice().sort(function(a,b){return Math.abs(a.v-c.targets[a.m.k].target)/c.targets[a.m.k].target-Math.abs(b.v-c.targets[b.m.k].target)/c.targets[b.m.k].target;})[0]; line+=' ('+best.m.col.toLowerCase()+' is closest, at '+f1(best.v,best.m.dec)+best.m.suf+' vs '+Number(c.targets[best.m.k].target)+best.m.suf+')'; }
+  if(withData.length) line+='. ';
+  var wk=(c.oos&&c.oos.weeks)||[]; if(wk.length>=2){ var a=num(wk[0].avg), b=num(wk[wk.length-1].avg); if(a!=null&&b!=null&&a!==b) line+='OOS '+(b>a?'rose':'fell')+' from '+nf(a)+' to '+nf(b)+' bikes a day between week 1 and week '+wk.length+'. '; }
+  var ty=num(c.tyre&&c.tyre.pct); if(ty!=null&&mt.tyre_pct&&mt.tyre_pct.status==='off') line+=(ty<50?'The tyre pressure photo SOP is still not being followed. ':'Tyre pressure adherence is below target. ');
+  line+='Please return your committed actions by <b class="r">'+esc(due)+'</b>.';
+  var lbq=c.leaderboard||{}; var lb=lbq.rank?'<div class="rc-lb"><span>Hub Leaderboard: <b>#'+lbq.rank+' of '+lbq.ranked_hubs+'</b></span><span><b>'+esc(lbq.tier||'')+'</b> · score '+f1(lbq.overall,0)+'</span>'+(num(c.oos.pct_48h)!=null?'<span>OOS repairs within 48h: <b>'+f1(c.oos.pct_48h,1)+'%</b></span>':'')+(num(c.oos.clearing)!=null?'<span>OOS clearing rate: <b>'+f1(c.oos.clearing,1)+'%</b></span>':'')+'</div>':'';
+  // tiles
+  function tile(k,body){ var m=mt[k]; return '<div class="tile"><div class="tl">'+esc(M.filter(function(x){return x.k===k;})[0].lbl)+'</div>'+pill(m&&m.status)+body+'</div>'; }
+  var o=c.oos, cs=c.csat, ty2=c.tyre, pr=c.prod, au=c.audit, rf=c.refurb;
+  var prevMon=(function(){var y=+p.month.slice(0,4),m=+p.month.slice(5,7)-1;if(m<1){m=12;y--;}return MONTHS[m-1].slice(0,3);})();
+  var t1=tile('oos_pct','<div class="tv">'+f1(o.pct)+'%'+(o.avg!=null?' <small>· '+nf(Math.round(o.avg))+' bikes/day</small>':'')+'</div><div class="tt">'+esc(tgtLong(c,'oos_pct'))+' <span>· '+esc(cmp(c,'oos_pct','city'))+'</span></div><div class="tx">of '+nf(o.bikes)+' bikes'+(o.last_day_oos!=null?' · '+nf(o.last_day_oos)+' OOS on '+dmon(p.to):'')+(o.aged!=null?' · '+nf(o.aged)+' aged &gt;7 days':'')+'</div>');
+  var t2='<div class="tile pend"><div class="tl">SERVICE QUALITY · T2+T3</div><span class="pl na">Coming soon</span><div class="tv">Not available yet</div><div class="tx">Needs the RRR dashboard definition (last-touch rule). Not counted in the measures above.</div></div>';
+  var pc=num(mt.csat_pct&&mt.csat_pct.prev), t3=tile('csat_pct','<div class="tv">'+f1(cs.pct)+'%'+(cs.avg!=null?' <small>· '+f1(cs.avg,1)+'★</small>':'')+'</div><div class="tt">'+esc(tgtLong(c,'csat_pct'))+' <span>· '+esc(cmp(c,'csat_pct','network'))+'</span></div><div class="tx">'+(pc!=null?(cs.pct>=pc?'Up':'Down')+' from '+f1(pc)+'% in '+prevMon+' · ':'')+'customer feedback, '+nf(cs.n)+' ratings</div>');
+  var dpct=ty2.sides>0?Math.round(100*ty2.defaulters/ty2.sides):null;
+  var t4=tile('tyre_pct','<div class="tv">'+f1(ty2.pct)+'%'+(ty2.sides?' <small>· '+nf(ty2.matches)+' of '+nf(ty2.sides)+'</small>':'')+'</div><div class="tt">'+esc(tgtLong(c,'tyre_pct'))+' <span>· '+esc(cmp(c,'tyre_pct','network'))+'</span></div><div class="tx">'+(dpct!=null?dpct+'% defaulters (to '+dmon(ty2.reviewed_through||p.to)+') · '+inr(ty2.penalty)+' penalty':'no tyre photos reviewed')+'</div>');
+  var t5=tile('prod_per_day','<div class="tv">'+f1(pr.per_day)+' <small>repairs/tech/day</small></div><div class="tt">'+esc(tgtLong(c,'prod_per_day'))+' <span>· '+esc(cmp(c,'prod_per_day','city'))+'</span></div><div class="tx">'+nf(pr.repairs)+' repairs · '+nf(pr.techs)+' techs · '+f1(pr.hrs_day,1)+' labour hrs/day</div>');
+  var t6=tile('audit_score','<div class="tv">'+(au.score==null?'—':f1(au.score,0))+' <small>/ 100</small></div><div class="tt">'+esc(tgtLong(c,'audit_score'))+' <span>· '+esc(cmp(c,'audit_score','network'))+'</span></div><div class="tx">'+(au.score==null?'no audit yet':esc(au.rating||'')+' · '+esc(au.risk||'')+' risk · '+nf(au.capa_open)+' CAPAs open, '+nf(au.capa_closed)+' closed<br>audited '+fmtD(au.date))+'</div>');
+  var t7=tile('refurb_pct','<div class="tv">'+f1(rf.pct)+'% <small>realised</small></div><div class="tt">'+esc(tgtLong(c,'refurb_pct'))+' <span>· '+esc(cmp(c,'refurb_pct','city'))+'</span></div><div class="tx">'+(rf.possible?inr(rf.saved)+' saved of '+inr(rf.possible)+' possible · '+inr(rf.missed)+' missed (estimate)':'no refurb-eligible parts fitted')+'</div>');
+  var fams=(rf.families||[]).filter(function(f){return (f.refurb||0)+(f.new||0)>0;});
+  var missTxt=fams.length?fams.map(function(f){ var r=f.refurb||0, n=f.new||0; if(!n) return esc(f.family)+': '+r+' refurb ✓'; if(r>0&&r/(r+n)>=.9) return esc(f.family)+': '+r+' of '+(r+n)+' refurb ✓'; return esc(f.family)+': '+(r>0&&n<=r?r+' of '+(r+n)+' refurb':r+' refurb vs '+n+' new'); }).join(' · '):'no refurb-eligible parts fitted';
+  var t8='<div class="tile miss"><div class="tl">WHERE REFURB WAS MISSED</div><div class="tx" style="margin-top:8px">'+missTxt+'</div></div>';
+  // section 1: OOS weeks
+  var mx=Math.max.apply(null,wk.map(function(w){return num(w.avg)||0;}).concat([1]));
+  var rising=wk.length>=3&&wk.every(function(w,i){return i===0||num(w.avg)>num(wk[i-1].avg);}), falling=wk.length>=3&&wk.every(function(w,i){return i===0||num(w.avg)<num(wk[i-1].avg);});
+  var s1='<div class="rc-sec"><h3>1 · OOS '+(rising?'kept rising through the month':(falling?'kept falling through the month':'through the month'))+'</h3><div class="wk">'+wk.map(function(w,i){return '<div class="b'+(i===wk.length-1&&wk.length>1&&num(w.avg)>num(wk[0].avg)?' last':'')+'"><div class="v">'+nf(w.avg)+'</div><div class="br" style="height:'+Math.max(4,Math.round(100*(num(w.avg)||0)/mx))+'%"></div></div>';}).join('')+'</div><div class="wkl">'+wk.map(function(w){return '<span>'+esc(w.label)+'</span>';}).join('')+'</div><p>Average day-end OOS by week. Inflow ('+nf(o.inflow)+') '+(o.inflow>o.outflow?'beat':(o.inflow<o.outflow?'was below':'matched'))+' outflow ('+nf(o.outflow)+') for the period'+(o.last_day_oos!=null?'; '+dmon(p.to)+' closed at '+nf(o.last_day_oos):'')+'.</p></div>';
+  var s2='<div class="rc-sec"><h3>2 · Service quality (T2 + T3)</h3><p class="dim">Coming soon. RR rate, the T2 and T3 share of running repairs, the 7-day repeat rate and the top parts on RRs are added once the RRR dashboard definition is in.</p></div>';
+  // section 3 and 4: people
+  var minn=10, people={};
+  (cs.agents||[]).forEach(function(a){ var k=String(a.agent||'').trim().toLowerCase(); people[k]=people[k]||{name:String(a.agent).trim()}; people[k].csat=a.pct; people[k].n=a.n; });
+  (ty2.people||[]).forEach(function(t){ var k=String(t.person||'').trim().toLowerCase(); if(!k) return; people[k]=people[k]||{name:String(t.person).trim()}; people[k].def=t.defaulters; people[k].sides=t.sides; people[k].pen=t.penalty; });
+  var plist=Object.keys(people).map(function(k){return people[k];}).filter(function(x){return (x.n||0)>=5||(x.sides||0)>0;}).sort(function(a,b){return ((b.def||0)-(a.def||0))||((b.n||0)-(a.n||0));}).slice(0,12);
+  var cmatch=cs.total?'CSAT by agent uses the ratings matched to a job card ('+nf(cs.matched)+' of '+nf(cs.total)+'). ':'';
+  var s3='<div class="rc-sec"><h3>3 · CSAT and 4 · Tyre pressure by person</h3><table class="rt"><thead><tr><th>Ops agent</th><th class="r">CSAT</th><th class="r">Resp.</th><th class="r">Tyre defaulters</th><th class="r">Penalty ₹</th></tr></thead><tbody>'+(plist.length?plist.map(function(x){ var low=x.csat!=null&&x.csat<(c.targets.csat_pct?c.targets.csat_pct.target:85); return '<tr><td>'+esc(x.name)+'</td><td class="r'+(low?' bad':'')+'">'+(x.csat==null?'—':f1(x.csat,1)+'%')+'</td><td class="r">'+(x.n==null?'—':nf(x.n))+'</td><td class="r'+(x.def?' bad':'')+'">'+(x.sides?nf(x.def)+' / '+nf(x.sides):'—')+'</td><td class="r">'+(x.pen?nf(x.pen):'—')+'</td></tr>'; }).join(''):'<tr><td colspan="5" class="dim">No agent-level data this month.</td></tr>')+'</tbody></table><p class="dim" style="font-size:11px">'+cmatch+'Tyre: reviewed photos only (defaulter = photo that is bad or does not match the entered reading), reviews up to '+dmon(ty2.reviewed_through||p.to)+'; '+inr(ty2.penalty_each)+' penalty per defaulter photo.</p></div>';
+  // section 5: technicians
+  var tg=c.targets.prod_per_day?c.targets.prod_per_day.target:8, tl=(pr.list||[]);
+  var s5='<div class="rc-sec"><h3>5 · Technician productivity ('+dmon(p.from)+'–'+dmon(p.to)+')</h3><table class="rt"><thead><tr><th>Technician</th><th class="r">Days</th><th class="r">Repairs</th><th class="r">Per day</th><th class="r">Labour hrs/day</th></tr></thead><tbody>'+(tl.length?tl.map(function(t){return '<tr><td>'+esc(t.name)+'</td><td class="r">'+nf(t.days)+'</td><td class="r">'+nf(t.repairs)+'</td><td class="r'+(num(t.per_day)<tg*0.85?' bad':'')+'">'+f1(t.per_day,1)+'</td><td class="r">'+f1(t.hrs_day,1)+'</td></tr>';}).join(''):'<tr><td colspan="5" class="dim">No technician data.</td></tr>')+'</tbody></table><p class="dim" style="font-size:11px">Technicians with at least 3 working days. Repairs per day is repairs ÷ working days; the 7-day defect rate per technician follows with service quality.</p></div>';
+  // actions
+  var lowAg=(cs.agents||[]).filter(function(a){return a.n>=minn;}).sort(function(a,b){return a.pct-b.pct;}).slice(0,2).map(function(a){return a.agent.trim();});
+  var topDef=(ty2.people||[]).filter(function(t){return t.defaulters>=10;}).slice(0,3).map(function(t){return String(t.person).trim();});
+  var missFam=fams.filter(function(f){return (f.new||0)>(f.refurb||0)*0.1&&(f.new||0)>0;}).map(function(f){return f.family==='IoT'?'IoT':f.family.toLowerCase();});
+  var AC={oos_pct:['Avg OOS','Daily huddle on aged bikes; '+(o.aged!=null?'clear all '+nf(o.aged)+' bikes over 7 days':'clear the bikes over 7 days')+' within 10 days; daily outflow target above inflow','Service Mgr'],
+    csat_pct:['CSAT','Call back every 1–3★ rider within 24 hrs; '+(lowAg.length?'coach '+esc(lowAg.join(' and '))+' on handover and explaining the repair':'coach the lowest-rated agents on handover and explaining the repair'),'Hub Mgr'],
+    tyre_pct:['Tyre pressure','Retrain '+(topDef.length?esc(topDef.join(', ')):'the agents with defaulter photos')+' on the gauge photo SOP; Hub Manager spot-checks 10 photos a day; confirm gauges work','Hub Mgr'],
+    prod_per_day:['Productivity','Daily repair target per technician; plan parts the evening before; move idle hours to aged OOS bikes','Service Mgr'],
+    audit_score:['Hub audit',(au.capa_open>0?'Close all '+nf(au.capa_open)+' CAPAs with photo proof; ':'')+'request re-audit in week 1 of '+MONTHS[nxt.m-1],'Hub Mgr'],
+    refurb_pct:['Refurb saving','Ask stores for refurbished '+(missFam.length?esc(missFam.slice(0,3).join(', ')):'parts')+' first; new parts only with a written reason; track refurb share weekly','Service Mgr']};
+  var arows=M.filter(function(m){var s=mt[m.k]&&mt[m.k].status;return s==='off'||s==='watch';}).map(function(m){var a=AC[m.k];return '<tr><td class="m">'+a[0]+'</td><td>'+a[1]+'</td><td class="o"><span class="own">'+a[2]+'</span></td><td class="f"></td><td class="f" style="width:11%"></td></tr>';}).join('');
+  var act='<div class="rc-act"><h3>Actions for '+MONTHS[nxt.m-1]+' · to be filled by Service Manager and Hub Manager</h3><table class="rt at"><thead><tr><th>Metric</th><th>Suggested action</th><th>Owner</th><th>Committed action</th><th>By when</th></tr></thead><tbody>'+(arows||'<tr><td colspan="5" class="dim">Every measure is on track: keep going.</td></tr>')+'</tbody></table><div class="sig"><div>Service Manager · sign &amp; date</div><div>Hub Manager · sign &amp; date</div><div>Service Head · reviewed</div></div></div>';
+  var src='<div class="src">Sources: Service Info (Standup / OOS, Customer Feedback, Tyre pressure review, Technician Productivity, Hub Audit, Cost Savings) · Hub Leaderboard for OOS and rank. Targets are proposed. Network = all hubs; '+esc(c.city)+' = '+esc(c.city)+' hubs; both pooled across hubs (not a simple average). CSAT = share of 4★ and 5★ customer feedback ratings (running repair and bike exchange). Refurb: possible = every refurb-eligible unit fitted (categories A, P, C) × the saving per refurbished unit in '+esc(c.city)+' this month; saved = OEM price minus the price billed; the rear rim is left out, as on the Cost Savings page. '+(c.published?'Published '+fmtD(c.published_at)+'.':'Live figures, generated '+new Date(c.generated_at).toLocaleString('en-IN')+'.')+'</div>';
+  document.getElementById('card').innerHTML='<div class="rc"><div class="rc-top">Bounce · Service Operations · Monthly Hub Performance Report Card</div>'
+    +'<div class="rc-hd"><div><h2>'+esc(c.hub)+' Hub · '+mon+'</h2></div><div class="rc-meta">Period: '+dmon(p.from)+'–'+fmtD(p.to)+(p.in_progress?' (month in progress)':'')+'<br>For: Service Manager &amp; Hub Manager<br>From: Service Head · Data as of '+fmtD(p.to)+'</div></div>'
+    +'<p class="rc-sum">'+line+'</p>'+lb+'<div class="rc-tiles">'+t1+t2+t3+t4+t5+t6+t7+t8+'</div>'
+    +'<div class="rc-cols"><div>'+s1+s2+'</div><div>'+s3+'</div></div>'+s5+act+src+'</div>';
+}
+function printCard(){ var hub=document.getElementById('hub').value, ym=document.getElementById('month').value, t=document.title; document.title='Hub Report Card - '+hub+' - '+monthLabel(ym); window.print(); setTimeout(function(){document.title=t;},800); }
+async function publishMonth(){
+  var ym=document.getElementById('month').value, b=document.getElementById('btn-pub'); if(!confirm('Publish the '+monthLabel(ym)+' report cards for all hubs? The figures are frozen and will not change afterwards.')) return;
+  b.disabled=true; var old=b.innerHTML; b.innerHTML='Publishing…';
+  try{ var r=await rpc('publish_report_cards',{p_month:ym}); alert('Published '+r.hubs_published+' hub report cards for '+monthLabel(ym)+'.'); var cur=ym; MONTH_LIST=await rpc('list_report_card_months',{}); var sel=document.getElementById('month'); sel.innerHTML=MONTH_LIST.map(function(m){return '<option value="'+m.month+'">'+monthLabel(m.month)+(m.current?' (so far)':(m.published_hubs>0?' · published':''))+'</option>';}).join(''); sel.value=cur; await loadMonth(null,TAB==='card'); }
+  catch(e){ alert(e.denied||/Admins only/i.test(e.message)?'Only admins can publish the report cards.':('Could not publish: '+e.message)); }
+  b.disabled=false; b.innerHTML=old;
+}
+init();
+</script>
+</body></html>
