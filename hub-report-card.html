@@ -112,7 +112,7 @@ table.at td.f{border-bottom:1px dashed #94a3b8}
   <div id="banner"></div>
   <div id="tab-ov"><div class="card"><div class="card-hd"><span>Every hub against its targets</span><span class="muted">Click a column to sort · click a hub to open its card</span></div><div class="scroll"><table class="ov" id="ov"></table></div>
     <div class="legend"><span><i class="lg" style="background:#dcfce7"></i>On track: meets the target</span><span><i class="lg" style="background:#fef3c7"></i>Watch: within <span id="watchpct">5</span>% of the target</span><span><i class="lg" style="background:#fee2e2"></i>Off track</span><span><i class="lg" style="background:#f8fafc;border:1px solid #e2e8f0"></i>No data</span></div></div>
-    <div class="muted" style="margin:-6px 4px 18px;line-height:1.55">Service quality (T2 + T3) is not in this view yet: it needs the RRR dashboard definition. Targets are proposed and can be changed in the database table <b>report_card_targets</b> without touching this page.</div></div>
+    <div class="muted" style="margin:-6px 4px 18px;line-height:1.55"><b>Report card rank</b> scores each measure by how close the hub is to its target (100 = at or better than target), averages the measures that have data (at least 3), and ranks the hubs on that. <b>Leaderboard rank</b> is the Hub Leaderboard's own score, built from different measures (labour hours, repairs within 48h, clearing rate, damage fee and others), so the two can differ. Service quality (T2 + T3) is not in this view yet: it needs the RRR dashboard definition. Targets are proposed and can be changed in the database table <b>report_card_targets</b> without touching this page.</div></div>
   <div id="tab-card" style="display:none"><div id="card"></div></div>
 </div>
 </div>
@@ -120,7 +120,7 @@ table.at td.f{border-bottom:1px dashed #94a3b8}
 const SB='https://fuslpeyhpmofzijrotkb.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ1c2xwZXlocG1vZnppanJvdGtiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg3NDg0NDgsImV4cCI6MjA5NDMyNDQ0OH0.IGtWV-bus0Tc1i3z7hWuFZEda06q8L31YyBgiOFujbs';
 var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
-var MONTH_LIST=[], OV=null, CARD={}, TAB='ov', SORT={k:'rank',dir:-1};
+var MONTH_LIST=[], OV=null, CARD={}, CR={}, TAB='ov', SORT={k:'crank',dir:-1};
 // the six measures that have data today (service quality T2+T3 follows once its definition is in)
 var M=[{k:'oos_pct',lbl:'AVG OOS',col:'OOS %',dec:1,suf:'%'},{k:'csat_pct',lbl:'CSAT (4★+5★)',col:'CSAT',dec:1,suf:'%'},{k:'tyre_pct',lbl:'TYRE PRESSURE ADHERENCE',col:'Tyre pressure',dec:1,suf:'%'},{k:'prod_per_day',lbl:'TECHNICIAN PRODUCTIVITY',col:'Productivity',dec:1,suf:''},{k:'audit_score',lbl:'HUB AUDIT SCORE',col:'Hub audit',dec:0,suf:''},{k:'refurb_pct',lbl:'REFURB SAVING',col:'Refurb saving',dec:1,suf:'%'}];
 function sessionToken(){ try{ var s=JSON.parse(localStorage.getItem('sb_session')||sessionStorage.getItem('sb_session')||'{}'); return s.access_token||ANON; }catch(e){ return ANON; } }
@@ -154,7 +154,7 @@ async function init(){
 async function loadMonth(hubWanted, openCard){
   var ym=document.getElementById('month').value; document.getElementById('status').textContent='Loading…'; document.getElementById('msg').innerHTML='';
   try{
-    OV=await rpc('get_report_card_overview',{p_month:ym}); CARD={};
+    OV=await rpc('get_report_card_overview',{p_month:ym}); CARD={}; computeCR();
     document.getElementById('main').style.display=''; document.getElementById('watchpct').textContent=OV.watch_pct==null?5:OV.watch_pct;
     var hs=document.getElementById('hub'); var prev=hubWanted||hs.value; hs.innerHTML=(OV.hubs||[]).map(function(h){return '<option value="'+esc(h.hub)+'">'+esc(h.hub)+' · '+esc(h.city)+'</option>';}).join('');
     if(prev&&(OV.hubs||[]).some(function(h){return h.hub===prev;})) hs.value=prev;
@@ -187,12 +187,25 @@ function renderBanner(){
 function tgt(k){ var t=OV.targets&&OV.targets[k]; if(!t) return ''; return (t.direction==='low'?'≤':'≥')+Number(t.target).toFixed(t.decimals>0&&t.target%1?t.decimals:0)+(t.unit&&t.unit.indexOf(' ')!==0?t.unit:''); }
 function renderOverview(){
   var hubs=(OV.hubs||[]).map(function(h){ var c=0,t=0; M.forEach(function(m){ var s=h.s&&h.s[m.k]; if(s){ t++; if(s==='on') c++; } }); return {h:h,count:c,total:t}; });
-  hubs.sort(function(a,b){ var k=SORT.k, av, bv; if(k==='hub'){ av=a.h.hub; bv=b.h.hub; return SORT.dir*(av<bv?-1:av>bv?1:0); } if(k==='count'){ av=a.total>=3?a.count/a.total:-1; bv=b.total>=3?b.count/b.total:-1; if(av===bv){ av=-(a.h.rank||99); bv=-(b.h.rank||99);} } else if(k==='rank'){ av=-(a.h.rank||99); bv=-(b.h.rank||99); } else { av=num(a.h.v&&a.h.v[k]); bv=num(b.h.v&&b.h.v[k]); var low=OV.targets&&OV.targets[k]&&OV.targets[k].direction==='low'; if(av==null) av=-1e9; if(bv==null) bv=-1e9; if(low){ av=-av; bv=-bv; } } return SORT.dir*(av-bv); });
-  var head='<thead><tr><th class="l" onclick="sortBy(\'hub\')">Hub</th><th onclick="sortBy(\'rank\')">Leaderboard rank</th>'+M.map(function(m){return '<th onclick="sortBy(\''+m.k+'\')">'+esc(m.col)+'<span class="tg">'+esc(tgt(m.k))+'</span></th>';}).join('')+'<th onclick="sortBy(\'count\')">On track<span class="tg">of the measures with data</span></th></tr></thead>';
+  hubs.sort(function(a,b){ var k=SORT.k, av, bv; if(k==='hub'){ av=a.h.hub; bv=b.h.hub; return SORT.dir*(av<bv?-1:av>bv?1:0); } if(k==='crank'){ av=-((CR[a.h.hub]||{}).rank||99); bv=-((CR[b.h.hub]||{}).rank||99); if(av===bv){ av=-(a.h.rank||99); bv=-(b.h.rank||99);} return SORT.dir*(av-bv); } if(k==='count'){ av=a.total>=3?a.count/a.total:-1; bv=b.total>=3?b.count/b.total:-1; if(av===bv){ av=-(a.h.rank||99); bv=-(b.h.rank||99);} } else if(k==='rank'){ av=-(a.h.rank||99); bv=-(b.h.rank||99); } else { av=num(a.h.v&&a.h.v[k]); bv=num(b.h.v&&b.h.v[k]); var low=OV.targets&&OV.targets[k]&&OV.targets[k].direction==='low'; if(av==null) av=-1e9; if(bv==null) bv=-1e9; if(low){ av=-av; bv=-bv; } } return SORT.dir*(av-bv); });
+  var head='<thead><tr><th class="l" onclick="sortBy(\'hub\')">Hub</th><th onclick="sortBy(\'crank\')">Report card rank<span class="tg">against the targets</span></th><th onclick="sortBy(\'rank\')">Leaderboard rank<span class="tg">different measures</span></th>'+M.map(function(m){return '<th onclick="sortBy(\''+m.k+'\')">'+esc(m.col)+'<span class="tg">'+esc(tgt(m.k))+'</span></th>';}).join('')+'<th onclick="sortBy(\'count\')">On track<span class="tg">of the measures with data</span></th></tr></thead>';
   var rows=hubs.map(function(x){ var h=x.h;
     var cells=M.map(function(m){ var v=num(h.v&&h.v[m.k]), s=h.s&&h.s[m.k]; return '<td class="s-'+(s||'na')+'">'+(v==null?'—':f1(v,m.dec)+m.suf)+'</td>'; }).join('');
-    return '<tr class="hr" onclick="openHub(\''+esc(h.hub).replace(/\'/g,'\\\'')+'\')"><td class="l"><div class="hn">'+esc(h.hub)+'</div><div class="cs">'+esc(h.city)+'</div></td><td>'+(h.rank==null?'<span class="dim">—</span>':'#'+h.rank+' <span class="cs">of '+(OV.hubs.filter(function(y){return y.rank!=null;}).length)+'</span>')+'</td>'+cells+'<td class="cnt">'+(x.total?x.count+' / '+x.total:'—')+'</td></tr>'; }).join('');
+    return '<tr class="hr" onclick="openHub(\''+esc(h.hub).replace(/\'/g,'\\\'')+'\')"><td class="l"><div class="hn">'+esc(h.hub)+'</div><div class="cs">'+esc(h.city)+'</div></td><td>'+(function(){ var r=CR[h.hub]; return r&&r.rank?'<b>#'+r.rank+'</b> <span class="cs">of '+r.n+'</span><div class="cs">score '+Math.round(r.score)+'</div>':'<span class="dim">—</span>'; })()+'</td><td>'+(h.rank==null?'<span class="dim">—</span>':'#'+h.rank+' <span class="cs">of '+(OV.hubs.filter(function(y){return y.rank!=null;}).length)+'</span>')+'</td>'+cells+'<td class="cnt">'+(x.total?x.count+' / '+x.total:'—')+'</td></tr>'; }).join('');
   document.getElementById('ov').innerHTML=head+'<tbody>'+rows+'</tbody>';
+}
+// Report card rank: every measure is scored by closeness to its target (100 = at or better than target), averaged over the measures with data (at least 3)
+function cardScore(h){
+  var sc=[], t=OV.targets||{};
+  M.forEach(function(m){ var v=num(h.v&&h.v[m.k]), tg=t[m.k]; if(v==null||!tg||tg.target==null||Number(tg.target)<=0) return; var T=Number(tg.target), s;
+    if(tg.direction==='low') s=v<=T?100:(v>0?100*T/v:0); else s=v>=T?100:100*v/T; sc.push(Math.max(0,Math.min(100,s))); });
+  return sc.length>=3?sc.reduce(function(a,b){return a+b;},0)/sc.length:null;
+}
+function computeCR(){
+  CR={}; var rows=(OV.hubs||[]).map(function(h){ var c=0,tot=0; M.forEach(function(m){ var s=h.s&&h.s[m.k]; if(s){ tot++; if(s==='on') c++; } }); return {hub:h.hub,score:cardScore(h),count:c,total:tot}; });
+  var ranked=rows.filter(function(r){return r.score!=null;}).sort(function(a,b){ return (b.score-a.score)||(b.count-a.count)||(a.hub<b.hub?-1:1); });
+  ranked.forEach(function(r,i){ r.rank=(i>0&&Math.abs(ranked[i-1].score-r.score)<0.05&&ranked[i-1].count===r.count)?ranked[i-1].rank:i+1; });
+  rows.forEach(function(r){ r.n=ranked.length; CR[r.hub]=r; });
 }
 function sortBy(k){ if(SORT.k===k) SORT.dir=-SORT.dir; else { SORT.k=k; SORT.dir=-1; } renderOverview(); }
 function openHub(h){ document.getElementById('hub').value=h; showTab('card'); window.scrollTo(0,0); }
@@ -222,7 +235,12 @@ function renderCard(c){
   var wk=(c.oos&&c.oos.weeks)||[]; if(wk.length>=2){ var a=num(wk[0].avg), b=num(wk[wk.length-1].avg); if(a!=null&&b!=null&&a!==b) line+='OOS '+(b>a?'rose':'fell')+' from '+nf(a)+' to '+nf(b)+' bikes a day between week 1 and week '+wk.length+'. '; }
   var ty=num(c.tyre&&c.tyre.pct); if(ty!=null&&mt.tyre_pct&&mt.tyre_pct.status==='off') line+=(ty<50?'The tyre pressure photo SOP is still not being followed. ':'Tyre pressure adherence is below target. ');
   line+='Please return your committed actions by <b class="r">'+esc(due)+'</b>.';
-  var lbq=c.leaderboard||{}; var lb=lbq.rank?'<div class="rc-lb"><span>Hub Leaderboard: <b>#'+lbq.rank+' of '+lbq.ranked_hubs+'</b></span><span><b>'+esc(lbq.tier||'')+'</b> · score '+f1(lbq.overall,0)+'</span>'+(num(c.oos.pct_48h)!=null?'<span>OOS repairs within 48h: <b>'+f1(c.oos.pct_48h,1)+'%</b></span>':'')+(num(c.oos.clearing)!=null?'<span>OOS clearing rate: <b>'+f1(c.oos.clearing,1)+'%</b></span>':'')+'</div>':'';
+  var lbq=c.leaderboard||{}, cr=CR[c.hub]; var lbp=[];
+  if(cr&&cr.rank) lbp.push('<span>Report card rank: <b>#'+cr.rank+' of '+cr.n+'</b> · score '+Math.round(cr.score)+'</span>');
+  if(lbq.rank) lbp.push('<span>Hub Leaderboard (different measures): <b>#'+lbq.rank+' of '+lbq.ranked_hubs+'</b></span><span><b>'+esc(lbq.tier||'')+'</b> · score '+f1(lbq.overall,0)+'</span>');
+  if(lbq.rank&&num(c.oos.pct_48h)!=null) lbp.push('<span>OOS repairs within 48h: <b>'+f1(c.oos.pct_48h,1)+'%</b></span>');
+  if(lbq.rank&&num(c.oos.clearing)!=null) lbp.push('<span>OOS clearing rate: <b>'+f1(c.oos.clearing,1)+'%</b></span>');
+  var lb=lbp.length?'<div class="rc-lb">'+lbp.join('')+'</div>':'';
   // tiles
   function tile(k,body){ var m=mt[k]; return '<div class="tile"><div class="tl">'+esc(M.filter(function(x){return x.k===k;})[0].lbl)+'</div>'+pill(m&&m.status)+body+'</div>'; }
   var o=c.oos, cs=c.csat, ty2=c.tyre, pr=c.prod, au=c.audit, rf=c.refurb;
