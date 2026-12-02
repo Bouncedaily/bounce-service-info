@@ -1907,8 +1907,8 @@ let RPDC_STOCK = null;         // { 'BLR RPDC|part_number': stock }, loaded once
 async function loadRpdcStock() {
   if (RPDC_STOCK) return;
   try {
-    const r = await fetch(`${INFO_URL}/rest/v1/hub_msl?hub_name=ilike.*RPDC*&select=hub_name,part_number,closing_stock,msl_qty&limit=5000`, { headers: { 'apikey': INFO_KEY, 'Authorization': 'Bearer ' + INFO_KEY } });
-    const rows = r.ok ? await r.json() : [];
+    const r = await fetch(`${INFO_URL}/rest/v1/hub_msl?hub_name=ilike.*RPDC*&select=hub_name,part_number,part_name,closing_stock,msl_qty&limit=5000`, { headers: { 'apikey': INFO_KEY, 'Authorization': 'Bearer ' + INFO_KEY } });
+    const rows = mergeRefurb(r.ok ? await r.json() : []);
     RPDC_STOCK = {};
     rows.forEach(x => { RPDC_STOCK[x.hub_name + '|' + x.part_number] = x; });
   } catch (e) { RPDC_STOCK = {}; }
@@ -2069,7 +2069,7 @@ function mtDraw() {
   const arrow = k => MT_VIEW.key === k ? (MT_VIEW.dir > 0 ? ' ▲' : ' ▼') : '';
   document.getElementById('mtBody').innerHTML = `<table><thead><tr>${MT_COLS.map(c => `<th data-k="${c[0]}" ${c[3] ? 'style="text-align:right"' : ''} title="Sort">${c[1]}${arrow(c[0])}</th>`).join('')}</tr></thead><tbody>${rows.map(r => {
     const d = (r.closing_stock != null && r.msl_qty != null) ? r.closing_stock - r.msl_qty : null;
-    return `<tr><td>${esc(r.hub_name)}</td><td>${mtCity(r.hub_name)}</td><td class="mt-part">${esc(r.part_name)}</td><td style="color:#64748b">${esc(r.part_number)}</td><td>${esc(mtCat(r))}</td><td>${mtFsn(r)}</td><td style="text-align:right">${r.msl_qty ?? '—'}</td><td style="text-align:right">${r.closing_stock ?? '—'}</td><td style="text-align:right;color:${d < 0 ? '#b91c1c' : 'inherit'}">${d == null ? '—' : (d > 0 ? '+' : '') + d}</td><td style="text-align:right;${r.runway_days != null && r.runway_days <= 0 ? 'color:#b91c1c;font-weight:700' : ''}">${r.runway_days == null ? '—' : Math.max(0, r.runway_days)}</td><td>${esc(r.status || 'Not counted')}</td></tr>`;
+    return `<tr><td>${esc(r.hub_name)}</td><td>${mtCity(r.hub_name)}</td><td class="mt-part">${esc(r.part_name)}</td><td style="color:#64748b">${esc(r.part_number)}</td><td>${esc(mtCat(r))}</td><td>${mtFsn(r)}</td><td style="text-align:right">${r.msl_qty ?? '—'}</td><td style="text-align:right">${r.closing_stock ?? '—'}${r._merged ? `<div style="font-size:10px;color:#64748b;font-weight:400">Refurb ${r._refurb_stock ?? 0} · New ${r._new_stock ?? 0}</div>` : ''}</td><td style="text-align:right;color:${d < 0 ? '#b91c1c' : 'inherit'}">${d == null ? '—' : (d > 0 ? '+' : '') + d}</td><td style="text-align:right;${r.runway_days != null && r.runway_days <= 0 ? 'color:#b91c1c;font-weight:700' : ''}">${r.runway_days == null ? '—' : Math.max(0, r.runway_days)}</td><td>${esc(r.status || 'Not counted')}</td></tr>`;
   }).join('') || '<tr><td colspan="11" style="color:#64748b">No lines match the search.</td></tr>'}</tbody></table>`;
 }
 function mtCsv() {
@@ -2168,6 +2168,42 @@ function downloadBlocked() {
   a.download = 'shortages_blocking_bikes.csv'; a.click();
 }
 
+
+// ---- Refurb + new = ONE part -------------------------------------------------
+// A refurbished line ("Refurbished …", part no. ending -01) is merged with its new/base part (same no. without -01, or -00)
+// in the same hub: stock = refurb + new, MSL = the larger MSL of the two, status re-worked from the combined stock.
+// Either one in stock keeps the part fulfilled; refurb is the preferred one (shown first in the stock split).
+function isRefurbRow(r) { return /^\s*refurb/i.test(r.part_name || '') && /-01$/.test(r.part_number || ''); }
+function mslBaseKeys(pn) { const b = String(pn).replace(/-01$/, ''); return [b, b + '-00']; }
+function mergeRefurb(rows) {
+  const byKey = {};
+  rows.forEach(r => { if (!isRefurbRow(r)) byKey[r.hub_name + '|' + r.part_number] = r; });
+  const out = [], used = new Set();
+  const num = v => (v == null || v === '') ? null : +v;
+  rows.forEach(r => {
+    if (!isRefurbRow(r)) { out.push(r); return; }
+    const base = mslBaseKeys(r.part_number).map(k => byKey[r.hub_name + '|' + k]).find(Boolean);
+    if (!base) { out.push(r); return; }          // refurb without a new-part twin in this hub: leave as is
+    used.add(base);
+    const rs = num(r.closing_stock), ns = num(base.closing_stock);
+    const stock = (rs == null && ns == null) ? null : (rs || 0) + (ns || 0);
+    const msls = [num(r.msl_qty), num(base.msl_qty)].filter(v => v != null && v > 0);
+    const msl = msls.length ? Math.max(...msls) : base.msl_qty;
+    const m = Object.assign({}, base, { closing_stock: stock, msl_qty: msl, _refurb_stock: rs, _new_stock: ns, _merged: true });
+    if (msls.length && stock != null) m.status = stock > msl ? 'Excess' : stock === msl ? 'OK → match' : 'Short → order';
+    // runway: combine the daily usage implied by each line (stock ÷ runway)
+    const rate = x => { const st = num(x.closing_stock), rw = num(x.runway_days); return st > 0 && rw > 0 ? st / rw : 0; };
+    const rt = rate(r) + rate(base);
+    if (rt > 0 && stock != null) m.runway_days = Math.min(Math.round(stock / rt), 3645);
+    else { const rws = [num(r.runway_days), num(base.runway_days)].filter(v => v != null); if (rws.length) { const mx = Math.max(...rws); m.runway_days = (mx <= 0 && stock > 0) ? null : mx; } }
+    out.push(m);
+  });
+  // replace each base row that was merged (keeping position of the base row)
+  const merged = {};
+  out.filter(x => x._merged).forEach(x => { merged[x.hub_name + '|' + x.part_number] = x; });
+  return out.filter(x => !x._merged).map(x => merged[x.hub_name + '|' + x.part_number] || x);
+}
+
 async function load() {
   await loadFsn();
   await loadHubMeta();
@@ -2186,7 +2222,7 @@ async function load() {
   }
   const url = `${INFO_URL}/rest/v1/hub_msl?${qs}&order=part_name.asc&limit=10000`;
   const res = await fetch(url, { headers: { 'apikey': INFO_KEY, 'Authorization': 'Bearer ' + INFO_KEY } });
-  allData = await res.json();
+  allData = mergeRefurb(await res.json());
   await loadBlocked();
   document.getElementById('lastUpd').textContent = 'Last loaded: ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
   const syncedAt = allData.find(r => r.synced_at);
