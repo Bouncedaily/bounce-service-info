@@ -1593,6 +1593,13 @@ function plmMins(pn){ if(!state.plm||pn==null) return 0; return state.plm[String
 function labF(v){ if(v==null||!isFinite(v)) return '–'; return v>=100?Math.round(v).toLocaleString('en-IN'):v.toFixed(1); }
 // labour days of one row of the monthly Part breakup in one month
 function labDaysRow(r,m){ var e=r.by[m]; if(!e) return 0; var t=0; if(r.kids&&r.kids.length){ r.kids.forEach(function(k){ var x=k.by[m]; if(x) t+=(x.qty||0)*plmMins(k.pn); }); } else t=(e.qty||0)*plmMins(r.key); return t/LAB_DAY_MIN; }
+function isLab(m){ return m==='lab'||m==='tech'; }
+// working days of a month column: 26 for a full month, scaled by the days covered for partial columns (e.g. Nov 1\u201322, same days of last month)
+function labWorkDays(m){ var f=1; if(/p$/.test(m)) f=partFrac(m); else if(isPartialMonth(m)&&state.partial) f=state.partial.days/daysInMonthTok(m); return 26*f; }
+// monthly view: labour days of a row in a month, or technicians (labour days / working days of the column) when that measure is on
+function labVal(r,m){ var d=labDaysRow(r,m); return state.parts.measure==='tech'?d/(labWorkDays(m)||26):d; }
+function techF(v){ if(v==null||!isFinite(v)) return '\u2013'; return v>=10?v.toFixed(1):v.toFixed(2); }
+function techNote(){ return 'Technicians = labour days \u00f7 26 working days a month (e.g. 70 days \u00f7 26 = 2.7 technicians working the whole month); a part-month column (e.g. Nov 1\u201322) uses 26 \u00d7 the days it covers, weekly uses 6 working days a week. This is the labour time of the parts only (see Labour days), so it is a minimum. '; }
 function labNote(){ return 'Labour days = units replaced × labour minutes of that part ÷ 480 (8 hours a day). Minutes per part are the median of the part’s replace labour line on job cards (e.g. 30 min × 300 units = 9,000 min = 18.8 days); parts with no labour line of their own (e.g. key fob, clips) count as 0, so the total is a minimum. '; }
 function labHead(){ if(state.plmErr) return '<p class="sub">Could not load the labour minutes ('+esc(state.plmErr)+'). <a href="#" data-a="plmretry">Retry</a></p>'; if(!state.plm) return '<p class="sub">Loading the labour minutes…</p>'; return ''; }
 /* ---------- weekly Part breakup (17 Nov 2026) ----------
@@ -1619,7 +1626,7 @@ function wkpCSV(){ var P=state.parts, W=state.wkd; if(!W||!state.wkp) return; va
   var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+out.join('\n')],{type:'text/csv'})); a.download='parts_weekly_'+city+'_'+bucket+'.csv'; a.click(); }
 function viewPartsWeekly(){
   var P=state.parts, HD=function(t){ return '<div class="card"><h3>Part breakup \u00b7 weekly</h3><p class="sub">'+t+'</p></div>'; };
-  if(P.measure==='lab'){ plmEnsure(); if(!state.plm&&!state.plmErr) return HD('Loading the labour minutes\u2026'); }
+  if(isLab(P.measure)){ plmEnsure(); if(!state.plm&&!state.plmErr) return HD('Loading the labour minutes\u2026'); }
   if(state.F.model||state.F.dyear||state.F.st||state.F.hub||(state.stSel&&state.stSel.length)) return HD('The weekly view works by city. Clear the Model, Deployed-year and Submission-type filters to see it.');
   if(state.wkErr||state.wkpErr) return HD('Could not load the weekly figures ('+esc(state.wkErr||state.wkpErr)+'). <a href="#" data-a="wkretry">Retry</a>');
   if(!state.wkd||!state.wkp){ if(!state.wkd&&!state.wkLoading) wkLoad(); if(!state.wkp&&!state.wkpLoading) wkpLoad(); return HD('Loading the weekly figures\u2026'); }
@@ -1631,14 +1638,15 @@ function viewPartsWeekly(){
   var n0=function(v){ return (v==null||!isFinite(v))?'\u2013':Math.round(v).toLocaleString('en-IN'); };
   var cellV=function(e,i){ var a=e?e.amt:0, qy=e?e.qty:0, o=os[i];
     if(meas==='lab') return e?(e.mins||0)/LAB_DAY_MIN:0;
+    if(meas==='tech') return e?(e.mins||0)/LAB_DAY_MIN/(6*((o&&o.days)||7)/7):0;
     if(meas==='qty') return qy;
     if(meas==='pct') return tot[i].amt>0?a/tot[i].amt*100:null;
     if(meas==='p100') return (o&&o.fleet)?qy/o.fleet*100:null;
     if(meas==='p100s') return (o&&o.bikes)?qy/o.bikes*100:null;
     return o?val(a,city,weeks[i]):null; };
-  var fm=function(v){ if(v==null||!isFinite(v)) return '\u2013'; if(meas==='lab') return labF(v); if(meas==='qty') return n0(v); if(meas==='pct') return v.toFixed(1)+'%'; if(meas==='p100'||meas==='p100s') return v.toFixed(1); return fmt(v); };
+  var fm=function(v){ if(v==null||!isFinite(v)) return '\u2013'; if(meas==='lab') return labF(v); if(meas==='tech') return techF(v); if(meas==='qty') return n0(v); if(meas==='pct') return v.toFixed(1)+'%'; if(meas==='p100'||meas==='p100s') return v.toFixed(1); return fmt(v); };
   var skOk=(P.sortKey==='name'||P.sortKey==='diff'||weeks.indexOf(P.sortKey)>=0), sk=skOk?P.sortKey:weeks[last], sd=skOk?(P.sortDir||'desc'):'desc';
-  rows.forEach(function(r){ var vv=weeks.map(function(wk,i){ return cellV(r.by[wk],i); }); r.vv=vv; r.tot=weeks.reduce(function(a,wk){ return a+(r.by[wk]?(meas==='lab'?(r.by[wk].mins||0):(meas==='qty'||meas==='p100'||meas==='p100s'?r.by[wk].qty:r.by[wk].amt)):0); },0);
+  rows.forEach(function(r){ var vv=weeks.map(function(wk,i){ return cellV(r.by[wk],i); }); r.vv=vv; r.tot=weeks.reduce(function(a,wk){ return a+(r.by[wk]?(isLab(meas)?(r.by[wk].mins||0):(meas==='qty'||meas==='p100'||meas==='p100s'?r.by[wk].qty:r.by[wk].amt)):0); },0);
     r.s=sk==='name'?0:(sk==='diff'?((vv[last]||0)-(vv[iA]||0)):(vv[weeks.indexOf(sk)]||0)); });
   rows.sort(function(a,b){ var c=sk==='name'?a.label.localeCompare(b.label):(a.s-b.s); return sd==='asc'?c:-c; });
   var arrow=function(k){ return sk===k?(sd==='asc'?' \u25b2':' \u25bc'):''; };
@@ -1653,24 +1661,24 @@ function viewPartsWeekly(){
     return vv.map(function(v){ return '<td style="'+heat(v,mn,mx)+'">'+fm(v)+'</td>'; }).join('')+diffTd(vv); };
   var head='<tr>'+thS('name','Part',true)+weeks.map(function(wk,i){ var o=os[i]; return thS(wk,wkLabel(wk)+(o&&o.days<7?'<br><span style="font-weight:500;font-size:10.5px;color:#b45309">'+o.days+' day'+(o.days===1?'':'s')+'</span>':'')); }).join('')+thS('diff','\u0394 '+wkLabel(weeks[last])+(iA>=0?' vs '+wkLabel(weeks[iA]):''))+'</tr>';
   var body=shown.map(function(r){ var ks=partKidsShown(r,q), out=partRowHead(r,ks.length>0)+rowTd(r.vv)+'</tr>';
-    ks.map(function(k){ var vv=weeks.map(function(wk,i){ return cellV(k.by[wk],i); }); return {k:k, vv:vv, t:weeks.reduce(function(a,wk){ return a+(k.by[wk]?(meas==='lab'?(k.by[wk].mins||0):(meas==='qty'||meas==='p100'||meas==='p100s'?k.by[wk].qty:k.by[wk].amt)):0); },0)}; }).sort(function(a,b){ return b.t-a.t; }).forEach(function(x){ out+='<tr style="background:#f8fafc"><td style="padding-left:30px;color:#475569">\u21b3 '+esc(x.k.label)+'</td>'+rowTd(x.vv)+'</tr>'; });
+    ks.map(function(k){ var vv=weeks.map(function(wk,i){ return cellV(k.by[wk],i); }); return {k:k, vv:vv, t:weeks.reduce(function(a,wk){ return a+(k.by[wk]?(isLab(meas)?(k.by[wk].mins||0):(meas==='qty'||meas==='p100'||meas==='p100s'?k.by[wk].qty:k.by[wk].amt)):0); },0)}; }).sort(function(a,b){ return b.t-a.t; }).forEach(function(x){ out+='<tr style="background:#f8fafc"><td style="padding-left:30px;color:#475569">\u21b3 '+esc(x.k.label)+'</td>'+rowTd(x.vv)+'</tr>'; });
     return out; }).join('');
   if(rest.length){ var sm=weeks.map(function(wk,i){ var a=0,qy=0,mn=0; rest.forEach(function(r){ var e=r.by[wk]; if(e){ a+=e.amt; qy+=e.qty; mn+=(e.mins||0); } }); return cellV({amt:a,qty:qy,mins:mn},i); }); body+='<tr style="color:#6b7280"><td>Other parts ('+rest.length+')</td>'+rowTd(sm)+'</tr>'; }
   var tv=weeks.map(function(wk,i){ return meas==='pct'?(tot[i].amt>0?100:null):cellV(tot[i],i); });
   body+='<tr class="tot"><td>Total '+bucket+'</td>'+rowTd(tv)+'</tr>';
-  var mchips=[['val','\u20b9 value'],['qty','Count'],['pct','% of category'],['p100','Qty per 100 bikes'],['p100s','Qty per 100 serviced bikes'],['lab','Labour days (8h)']].map(function(o){ return '<span class="chip'+(meas===o[0]?' on':'')+'" data-a="pmeas" data-v="'+o[0]+'">'+o[1]+'</span>'; }).join('');
+  var mchips=[['val','\u20b9 value'],['qty','Count'],['pct','% of category'],['p100','Qty per 100 bikes'],['p100s','Qty per 100 serviced bikes'],['lab','Labour days (8h)'],['tech','Technicians (26 days)']].map(function(o){ return '<span class="chip'+(meas===o[0]?' on':'')+'" data-a="pmeas" data-v="'+o[0]+'">'+o[1]+'</span>'; }).join('');
   return '<div class="card"><h3>Part breakup \u00b7 weekly \u00b7 '+cityName(city)+' \u00b7 '+NAMES[bucket]+'</h3><div class="row">'
     +['A','P','C'].map(function(b){ return '<span class="chip'+(bucket===b?' on':'')+'" data-a="pb" data-v="'+b+'">'+b+'</span>'; }).join('')
     +'<select data-a="pcity">'+cityOpts(city)+'</select><select data-a="ptop">'+[8,12,20,40].map(function(n){ return '<option value="'+n+'"'+(top===n?' selected':'')+'>Top '+n+'</option>'; }).join('')+'</select>'
     +'<input type="text" data-a="pq" placeholder="Search part..." value="'+esc(P.q||'')+'"><button class="btn sm" data-a="wkpcsv">'+ic('download')+' CSV</button></div>'
     +'<div class="row" style="margin-top:6px"><span style="font-size:12px;color:#64748b;margin-right:4px">Measure</span>'+mchips+'</div>'
-    +'<p class="sub">Monday to Sunday, last '+weeks.length+' weeks. '+({lab:labNote(),qty:'Count = units on the job cards. ',pct:'% = share of total '+bucket+' cost that week. ',p100:'Units per 100 deployed bikes (average fleet of the week). ',p100s:'Units per 100 bikes serviced that week. '}[meas]||('\u20b9 in '+unitName()+'. '))
+    +'<p class="sub">Monday to Sunday, last '+weeks.length+' weeks. '+({lab:labNote(),tech:techNote(),qty:'Count = units on the job cards. ',pct:'% = share of total '+bucket+' cost that week. ',p100:'Units per 100 deployed bikes (average fleet of the week). ',p100s:'Units per 100 bikes serviced that week. '}[meas]||('\u20b9 in '+unitName()+'. '))
     +'Sorted by '+(sk==='name'?'part name':sk==='diff'?'the change':wkLabel(sk))+(sd==='asc'?' (low to high)':' (high to low)')+'; click any column header to sort.</p>'
-    +(meas==='lab'?labHead():'')+'<div class="tw"><table>'+head+body+'</table></div>'
+    +(isLab(meas)?labHead():'')+'<div class="tw"><table>'+head+body+'</table></div>'
     +'<p class="sub" style="margin-top:6px">Part amounts are the job-card lines of each part, adjusted for each city, month and category (A, P, C) to the monthly cost file, so the parts add up to the weekly Overview. A week with fewer than 7 days is partial. Where a month\u2019s job-card data and its cost file differ a lot for a city (for example Mumbai in August), that month is spread evenly over its days instead of by job-card share. The weekly view works by city. '+consNote()+'</p></div>'; }
 function viewPartsMonthly(model){
   var P=state.parts, months=selMonths(); if(!validCity(P.city)) P.city=defCity();
-  if(P.measure==='lab') plmEnsure();
+  if(isLab(P.measure)) plmEnsure();
   var city=P.city, ms=months.filter(function(m){return model[city]&&model[city][m];}), last=ms[ms.length-1], rows=partRows(model,city,P.bucket,ms);
   // sort: click any column header (part name, a month, or Total); default = latest month, highest first
   var sk=P.sortKey||last, sd=P.sortDir||'desc';
@@ -1680,7 +1688,7 @@ function viewPartsMonthly(model){
   if(sk!=='name' && sk!=='diff' && ms.indexOf(sk)<0) { sk=last; sd='desc'; }
   var byQty=(P.measure==='p100'||P.measure==='p100s'||P.measure==='qty');   // sort by what is shown: units for the rate measures, cost otherwise
   var fv=function(e){ return e?(byQty?(e.qty||0):e.amt):0; };
-  var fvr=function(r,m){ return P.measure==='lab'?labDaysRow(r,m):fv(r.by[m]); };
+  var fvr=function(r,m){ return isLab(P.measure)?labVal(r,m):fv(r.by[m]); };
   rows.forEach(function(r){ r.tot=ms.reduce(function(a,m){return a+fvr(r,m);},0); r.s= sk==='diff' ? (fvr(r,last)-fvr(r,refM)) : fvr(r,sk); });
   rows.sort(function(a,b){ var c= sk==='name' ? a.label.localeCompare(b.label) : (a.s-b.s); return sd==='asc'?c:-c; });
   var arrow=function(k){ return sk===k ? (sd==='asc'?' \u25b2':' \u25bc') : ''; };
@@ -1693,8 +1701,8 @@ function viewPartsMonthly(model){
     +'<select data-a="pcity">'+cityOpts(city)+'</select>'
     +'<select data-a="ptop">'+[8,12,20,40].map(function(n){return '<option value="'+n+'"'+(P.top===n?' selected':'')+'>Top '+n+'</option>';}).join('')+'</select>'
     +'<input type="text" data-a="pq" placeholder="Search part..." value="'+esc(P.q)+'"><button class="btn sm" data-a="csv">'+ic('download')+' CSV</button></div>'
-    +'<div class="row" style="margin-top:6px"><span style="font-size:12px;color:#64748b;margin-right:4px">Measure</span>'+[['val','\u20b9 value'],['qty','Count'],['pct','% of category'],['p100','Qty per 100 bikes'],['p100s','Qty per 100 serviced bikes'],['lab','Labour days (8h)']].map(function(o){ return '<span class="chip'+((P.measure||'val')===o[0]?' on':'')+'" data-a="pmeas" data-v="'+o[0]+'">'+o[1]+'</span>'; }).join('')+'</div>'
-    +'<p class="sub">Sorted by '+(sk==='name'?'part name':sk==='diff'?'the change '+diffLbl.replace('\u0394 ',''):C.monthLabel(sk))+(sd==='asc'?' (low to high)':' (high to low)')+'; click any column header to sort. '+({lab:labNote(),qty:'Count = units replaced in the month (quantity on the job cards). ',pct:'% = share of total '+P.bucket+' cost for that month. ',p100:'Units replaced per 100 deployed bikes (Total = over the months shown). ',p100s:'Units replaced per 100 bikes that came for service (Total = over the months shown). '}[P.measure||'val']||(state.disp!=='val'?'% = share of total '+P.bucket+' for that month. ':''))+'Refurbished variants are '+(state.foldOn?'folded into their base part':'shown separately')+' (change in Settings). '+(((P.measure||'val')==='val')?unitName()+'.':'')+'</p><div class="tw"><table><tr>'+thS('name','Part',true)+ms.map(function(m){return thS(m,C.monthLabel(m));}).join('')+thS('diff',diffLbl)+'</tr>';
+    +'<div class="row" style="margin-top:6px"><span style="font-size:12px;color:#64748b;margin-right:4px">Measure</span>'+[['val','\u20b9 value'],['qty','Count'],['pct','% of category'],['p100','Qty per 100 bikes'],['p100s','Qty per 100 serviced bikes'],['lab','Labour days (8h)'],['tech','Technicians (26 days)']].map(function(o){ return '<span class="chip'+((P.measure||'val')===o[0]?' on':'')+'" data-a="pmeas" data-v="'+o[0]+'">'+o[1]+'</span>'; }).join('')+'</div>'
+    +'<p class="sub">Sorted by '+(sk==='name'?'part name':sk==='diff'?'the change '+diffLbl.replace('\u0394 ',''):C.monthLabel(sk))+(sd==='asc'?' (low to high)':' (high to low)')+'; click any column header to sort. '+({lab:labNote(),tech:techNote(),qty:'Count = units replaced in the month (quantity on the job cards). ',pct:'% = share of total '+P.bucket+' cost for that month. ',p100:'Units replaced per 100 deployed bikes (Total = over the months shown). ',p100s:'Units replaced per 100 bikes that came for service (Total = over the months shown). '}[P.measure||'val']||(state.disp!=='val'?'% = share of total '+P.bucket+' for that month. ':''))+'Refurbished variants are '+(state.foldOn?'folded into their base part':'shown separately')+' (change in Settings). '+(((P.measure||'val')==='val')?unitName()+'.':'')+'</p><div class="tw"><table><tr>'+thS('name','Part',true)+ms.map(function(m){return thS(m,C.monthLabel(m));}).join('')+thS('diff',diffLbl)+'</tr>';
   var diffCell=function(vals, f, unit){ var a=vals[iA], b=vals[iB]; if(iA<0||a==null||b==null||!isFinite(a)||!isFinite(b)) return '<td style="font-weight:600">\u2013</td>';
     var d=b-a, pc=a?d/Math.abs(a)*100:null, col=Math.abs(d)<1e-9?'#64748b':(d>0?'#b91c1c':'#166534');
     return '<td style="font-weight:600;color:'+col+'">'+(d>0?'+':(d<0?'\u2212':''))+f(Math.abs(d))+(unit||'')+(pc!=null&&isFinite(pc)?' <span style="font-size:11px;font-weight:400">('+(pc>0?'+':'')+Math.round(pc)+'%)</span>':'')+'</td>'; };
@@ -1703,12 +1711,12 @@ function viewPartsMonthly(model){
   var bt=ms.map(function(m){ return model[city][m][P.bucket]||0; }), btAll=bt.reduce(function(a,b){return a+b;},0);
   var meas=P.measure||'val';
   var amtRow, totRow;
-  if(meas==='lab'){
+  if(isLab(meas)){
     // 2 Dec 2026: Labour days = units x labour minutes of the part / 480
     var labCells=function(qs){ var nums=qs.filter(function(v){return v!=null;}), mn=Math.min.apply(null,nums), mx=Math.max.apply(null,nums);
-      return qs.map(function(v){ return '<td style="'+heat(v,mn,mx)+'">'+labF(v)+'</td>'; }).join('')+diffCell(qs, labF); };
+      return qs.map(function(v){ return '<td style="'+heat(v,mn,mx)+'">'+(meas==='tech'?techF:labF)(v)+'</td>'; }).join('')+diffCell(qs, meas==='tech'?techF:labF); };
     amtRow=function(getQ){ return labCells(ms.map(getQ)); };
-    totRow=function(){ return labCells(ms.map(function(m){ return rows.reduce(function(a,r){ return a+labDaysRow(r,m); },0); })); };
+    totRow=function(){ return labCells(ms.map(function(m){ return rows.reduce(function(a,r){ return a+labVal(r,m); },0); })); };
   } else if(meas==='qty'){
     // 2 Nov 2026: Count = units replaced in the month (quantity on the job cards); Total = all months shown
     var n0=function(v){ return v==null||!isFinite(v)?'\u2013':Math.round(v).toLocaleString('en-IN'); };
@@ -1737,12 +1745,12 @@ function viewPartsMonthly(model){
     totRow=function(){ var pctMode=asPct||state.disp==='pct', tv=ms.map(function(m){ return val(model[city][m][P.bucket],city,m); }); return ms.map(function(m,i){ return pctMode?'<td>100%</td>':'<td>'+fmt(tv[i])+'</td>'; }).join('')+(pctMode?'<td>\u2013</td>':diffCell(tv, function(x){ return fmt(x); })); };
   }
   var pick=(meas==='p100'||meas==='p100s'||meas==='qty') ? function(e){ return e?e.qty:0; } : function(e){ return e?e.amt:0; };
-  var pickR=function(r,m){ return meas==='lab'?labDaysRow(r,m):pick(r.by[m]); };
+  var pickR=function(r,m){ return isLab(meas)?labVal(r,m):pick(r.by[m]); };
   shown.forEach(function(r){ var ks=partKidsShown(r,q); h+=partRowHead(r,ks.length>0)+amtRow(function(m){ return pickR(r,m); })+'</tr>';
     ks.map(function(k){ return {k:k, t:ms.reduce(function(a,m){ return a+pickR(k,m); },0)}; }).sort(function(a,b){ return b.t-a.t; }).forEach(function(x){ h+='<tr style="background:#f8fafc"><td style="padding-left:30px;color:#475569">\u21b3 '+esc(x.k.label)+'</td>'+amtRow(function(m){ return pickR(x.k,m); })+'</tr>'; }); });
   if(rest.length) h+='<tr><td>All other '+P.bucket+' parts ('+rest.length+')</td>'+amtRow(function(m){ return rest.reduce(function(a,r){return a+pickR(r,m);},0); })+'</tr>';
   h+='<tr class="tot"><td>Total '+P.bucket+'</td>'+totRow()+'</tr></table></div>';
-  if(meas==='lab') h+=labHead();
+  if(isLab(meas)) h+=labHead();
   if(meas==='p100s' && (state.F.hub||state.F.model)) h+='<p class="sub">Serviced bikes are counted per city, so this measure shows a dash with the hub or model filter on.</p>';
   if(meas==='p100s' && state.F.dyear) h+='<p class="sub">Deployed year '+esc(state.F.dyear)+': serviced bikes = bikes deployed in '+esc(state.F.dyear)+' that had a job card that month. Not available for the same-days column (e.g. Sep 1\u201320).</p>';
   if(consNote()) h+='<p class="sub">'+consNote()+'</p>';
