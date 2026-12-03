@@ -1806,6 +1806,76 @@ function viewMovers(model){
     return s+'</table></div>'; }
   return h+'<div class="grid2"><div><b>Top 10 increases</b>'+tbl(rows.filter(function(r){return r.d>0;}).slice(0,10),'Part')+'</div><div><b>Top 10 decreases</b>'+tbl(rows.filter(function(r){return r.d<0;}).reverse().slice(0,10),'Part')+'</div></div></div>';
 }
+
+// ---- Cost review tab (3 Dec 2026): management view of the RMC numbers, live from this dashboard's own model ----
+// Same figures as the Overview city comparison (labour/other from the monthly inputs, fees and recovery from the revenue inputs);
+// per bike always uses the city's average fleet. Labour roster at the bottom is a manual snapshot, not live.
+state.cr=state.cr||{city:'ALL', unit:'bike'};
+function viewCostReview(model){
+  var ok=function(v){ return v!=null && isFinite(v); };
+  var cityList=(model.ALL?['ALL']:[]).concat(state.F.cities.filter(function(c){ return model[c]; }));
+  if(!cityList.length) return '<div class="card"><p class="sub">No data for the selected cities.</p></div>';
+  var c=cityList.indexOf(state.cr.city)>=0?state.cr.city:cityList[0];
+  var all={}; Object.keys(model[c]||{}).forEach(function(m){ all[m]=1; });
+  var ms=allMonths().filter(function(m){ return all[m] && !/p$/.test(m); }).slice(-4);
+  if(!ms.length) return '<div class="card"><p class="sub">No months to show.</p></div>';
+  var last=ms[ms.length-1], prev=ms.length>1?ms[ms.length-2]:null, unit=state.cr.unit;
+  var HD=ccHidden(), on=function(k){ return !HD[k]; };
+  var info=function(m){
+    var d=model[c][m]; if(!d) return null;
+    var n=netInfo(d,c,m), g=n.missing.length?null:n.v;
+    var dmg=recovAmt('rev_damage_fee',c,m).v, rec=recovAmt('rev_recovery',c,m).v;
+    var net=g==null?null:g-(on('dmg')?(dmg||0):0)-(on('rec')?(rec||0):0);
+    return {Labour:opsVal('labour',c,m,d), P:d.P, A:d.A, C:d.C, W:d.W||0, F:d.F||0, Other:opsVal('other',c,m,d), Gross:g, Dmg:dmg, Rec:rec, Net:net, Parts:d.A+d.P+d.C, Fleet:den(c,m,'bike'), miss:n.missing};
+  };
+  var I={}; ms.forEach(function(m){ I[m]=info(m); });
+  var conv=function(v,m){ if(!ok(v)) return null; if(unit==='lakh') return v/1e5; var f=I[m]&&I[m].Fleet; return f?v/f:null; };
+  var fmtN=function(v){ return ok(v)?(unit==='lakh'?v.toFixed(2):v.toLocaleString('en-IN',{minimumFractionDigits:1,maximumFractionDigits:1})):'–'; };
+  var chipOf=function(cur,pv,lowerGood){ if(!ok(cur)||!ok(pv)||!pv) return ''; var p=(cur-pv)/Math.abs(pv)*100; if(Math.abs(p)<0.5) return ' <span style="font-size:11px;color:#64748b">0%</span>';
+    var worse=lowerGood?p>0:p<0; return ' <span style="font-size:11px;font-weight:700;color:'+(!worse?'#166534':(Math.abs(p)<=5?'#b45309':'#b91c1c'))+'">'+(p>0?'▲':'▼')+Math.round(Math.abs(p))+'%</span>'; };
+  var bg=function(cur,pv,lowerGood){ if(!ok(cur)||!ok(pv)||!pv) return ''; var p=(cur-pv)/Math.abs(pv)*100, worse=lowerGood?p>0:p<0; if(Math.abs(p)<0.5) return ''; return 'background:'+(!worse?'#dcf3e3':(Math.abs(p)<=5?'#fef3c7':'#fde2e2'))+';'; };
+  var tabBtn=function(a,v,label,sel){ return '<button class="btn sm'+(sel?' pri':'')+'" data-a="'+a+'" data-v="'+v+'" style="margin:0 6px 6px 0">'+label+'</button>'; };
+  var h='<div class="card"><h3>Cost review · '+(c==='ALL'?'Overall':cityName(c))+'</h3><p class="sub">Live from this dashboard: the same gross and net service cost as the Overview, for '+ms.map(C.monthLabel).join(', ')+'. Labour and Other maintenance follow the monthly inputs; if November’s inputs are not entered yet they use the carried-over estimate (see the marker in Overview). The city and cost-line filters above apply.</p>';
+  h+='<div style="margin-top:6px">'+cityList.map(function(x){ return tabBtn('crcity',x,x==='ALL'?'Overall':x,x===c); }).join('')+'<span style="display:inline-block;width:16px"></span>'+tabBtn('crunit','bike','₹ / bike',unit==='bike')+tabBtn('crunit','lakh','₹ lakh',unit==='lakh')+'</div>';
+  // headline tiles
+  var L=I[last], P=prev?I[prev]:null, tile=function(label,key,lowerGood){ var cur=L?conv(L[key],last):null, pv=P?conv(P[key],prev):null;
+    return '<div style="flex:1 1 170px;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px"><div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:.03em">'+label+'</div><div style="font-size:22px;font-weight:700">'+fmtN(cur)+chipOf(cur,pv,lowerGood)+'</div><div style="font-size:11.5px;color:#64748b">'+C.monthLabel(last)+(prev?' vs '+C.monthLabel(prev):'')+'</div></div>'; };
+  h+='<div style="display:flex;flex-wrap:wrap;gap:10px;margin:8px 0 4px">'+tile('Gross cost','Gross',true)+tile('Net service cost','Net',true)+tile('Parts (A+P+C)','Parts',true)
+    +'<div style="flex:1 1 170px;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px"><div style="font-size:11px;color:#64748b;text-transform:uppercase;letter-spacing:.03em">Bikes deployed (avg)</div><div style="font-size:22px;font-weight:700">'+(L&&ok(L.Fleet)?Math.round(L.Fleet).toLocaleString('en-IN'):'–')+'</div><div style="font-size:11.5px;color:#64748b">'+C.monthLabel(last)+'</div></div></div>';
+  var miss=L&&L.miss&&L.miss.length?'<p class="sub" style="color:#b45309">'+C.monthLabel(last)+': '+L.miss.join(' and ')+' not entered, so Gross and Net show a dash.</p>':'';
+  h+=miss+'</div>';
+  // cost table
+  var rows=[['Labour (as per payroll)','Labour',1,''],['P: Rider-payable','P',1,''],['A: Wear & Tear','A',1,''],['C: Cost to company','C',1,''],['W: Warranty','W',1,''],['F: Free of cost','F',1,''],['Other maintenance','Other',1,''],
+    ['Gross cost','Gross',1,'tot'],['Less: revenue damage fee','Dmg',0,'less'],['Less: revenue recovery','Rec',0,'less'],['Net service cost','Net',1,'tot'],['Parts total (A+P+C)','Parts',1,'grey']];
+  h+='<div class="card"><h3>Gross and net cost · '+(unit==='lakh'?'₹ lakh':'₹ per bike')+'</h3><div style="overflow-x:auto"><table class="tbl"><thead><tr><th></th>'+ms.map(function(m){ return '<th style="text-align:right">'+C.monthLabel(m)+'</th>'; }).join('')+'</tr></thead><tbody>';
+  rows.forEach(function(r){
+    if((r[1]==='W'||r[1]==='F') && ms.every(function(m){ return !I[m]||!I[m][r[1]]; })) return;
+    var st=r[3]==='tot'?'font-weight:700;background:#f8fafc;':(r[3]==='less'?'color:#6b7280;padding-left:18px;':(r[3]==='grey'?'color:#6b7280;':''));
+    h+='<tr><td style="'+st+'">'+r[0]+'</td>';
+    ms.forEach(function(m,i){ var v=I[m]?conv(I[m][r[1]],m):null, pv=i>0&&I[ms[i-1]]?conv(I[ms[i-1]][r[1]],ms[i-1]):null, lastCol=(i===ms.length-1);
+      h+='<td style="text-align:right;'+(r[3]==='tot'?'font-weight:700;':'')+(lastCol&&r[3]!=='grey'?bg(v,pv,!!r[2]):'')+'">'+fmtN(v)+(lastCol?chipOf(v,pv,!!r[2]):'')+'</td>'; });
+    h+='</tr>'; });
+  h+='<tr><td style="color:#6b7280">Bikes deployed (avg fleet)</td>'+ms.map(function(m){ return '<td style="text-align:right;color:#6b7280">'+(I[m]&&ok(I[m].Fleet)?Math.round(I[m].Fleet).toLocaleString('en-IN'):'–')+'</td>'; }).join('')+'</tr></tbody></table></div>'
+    +'<p class="sub">Net = Gross − revenue damage fee − revenue recovery (the Overview’s net service cost). Green = better than the month before, amber = worse by up to 5%, red = worse by more than 5%.</p></div>';
+  // parts cost by submission type
+  var STs=(state.stTypes||['Recovery','Rider Submission','RR & BE','Manual JC']);
+  var typeCell=function(m,t){ var cs2=c==='ALL'?state.F.cities:[c], amt=0, tot=0, n=0, N=0, any=false, missT=false;
+    cs2.forEach(function(x){ var d=model[x]&&model[x][m]; if(!d) return; var e=extrasFor(x,m), grand=d.A+d.P+d.C, jt=0; if(e) Object.keys(e.st).forEach(function(q){ jt+=e.st[q].amt||0; });
+      if(!e||!jt){ if(grand) missT=true; return; } var o=e.st[t]; amt+=grand*((o?o.amt:0)/jt); tot+=grand; n+=(o?o.jcs:0)||0; N+=e.jcs||0; any=true; });
+    return (missT||!any||!tot)?null:{a:amt, s:amt/tot, n:n, N:N}; };
+  h+='<div class="card"><h3>Parts cost by submission type · '+(unit==='lakh'?'₹ lakh':'₹ per bike')+'</h3><p class="sub">Parts A+P+C (no warranty), split by the job-card data and applied to the cost-file total so the rows add up to Parts total. Under each figure: share of parts cost, job cards, and parts ₹ per job card.</p><div style="overflow-x:auto"><table class="tbl"><thead><tr><th></th>'+ms.map(function(m){ return '<th style="text-align:right">'+C.monthLabel(m)+'</th>'; }).join('')+'</tr></thead><tbody>';
+  STs.forEach(function(t){ h+='<tr><td>'+esc(t)+'</td>';
+    ms.forEach(function(m,i){ var x=I[m]?typeCell(m,t):null, v=x?conv(x.a,m):null, pv=null; if(i>0&&I[ms[i-1]]){ var y=typeCell(ms[i-1],t); pv=y?conv(y.a,ms[i-1]):null; }
+      h+='<td style="text-align:right;'+(i===ms.length-1?bg(v,pv,true):'')+'">'+fmtN(v)+(i===ms.length-1?chipOf(v,pv,true):'')+(x?'<div style="font-size:11px;color:#64748b">'+(x.s<0.1?(x.s*100).toFixed(1):Math.round(x.s*100))+'% · '+(x.n||0).toLocaleString('en-IN')+' JCs'+(x.n?' · ₹'+Math.round(x.a/x.n).toLocaleString('en-IN')+'/JC':'')+'</div>':'')+'</td>'; });
+    h+='</tr>'; });
+  h+='</tbody></table></div><p class="sub">Click a cell in the Overview’s Job-card mix to drill into hubs, parts and job cards.</p></div>';
+  // manual snapshot: labour roster (26 Nov 2026)
+  h+='<div class="card"><h3>Labour roster · manual snapshot (26 Nov 2026)</h3><p class="sub" style="color:#b45309">Not live: entered by hand from the service roster of 26 Nov 2026 (active staff, gross monthly salary). Cost per bike = gross ÷ 15,205 bikes. Update it when the roster changes.</p><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Designation</th><th style="text-align:right">Headcount</th><th style="text-align:right">Gross / month</th><th style="text-align:right">₹ / bike</th><th style="text-align:right">Share</th></tr></thead><tbody>'
+    +[['Technician',98,'26.35',173.3,'62%'],['Service Manager',20,'7.16',47.1,'17%'],['RSA Executive',8,'2.08',13.7,'5%'],['Storekeeper',7,'1.94',12.7,'5%'],['National Operations Lead',1,'1.19',7.8,'3%'],['HO approval team',4,'1.06',7.0,'3%'],['RSA Coordinator',3,'0.95',6.3,'2%'],['Regional Service Manager',1,'0.86',5.6,'2%'],['Refurb & Warranty Executive',2,'0.69',4.5,'2%']].map(function(r){ return '<tr><td>'+esc(r[0])+'</td><td style="text-align:right">'+r[1]+'</td><td style="text-align:right">₹'+r[2]+'L</td><td style="text-align:right">'+r[3].toFixed(1)+'</td><td style="text-align:right">'+r[4]+'</td></tr>'; }).join('')
+    +'<tr style="font-weight:700;background:#f8fafc"><td>Gross total</td><td style="text-align:right">144</td><td style="text-align:right">₹42.28L</td><td style="text-align:right">278.1</td><td style="text-align:right">100%</td></tr></tbody></table></div><p class="sub">Technicians 98 (₹26.35L); the other 46 roles cost ₹15.92L (38%). Savings proposed on non-technician roles: ₹1.6–2.4L a month (HO approvals 4→2, one leadership role, hub supervision).</p></div>';
+  return h;
+}
+
 function viewHubs(model){   // 6 Nov 2026: hub league table: hubs ranked by cost per bike or per km, change and rank movement vs the previous month
   var H=state.hubs, ctxo=ctx();
   var allM={}; state.store.rows.forEach(function(r){ if(/^\d{4}-\d{2}$/.test(r.month)&&r.hub) allM[r.month]=1; });
@@ -1964,9 +2034,9 @@ if(!window.__uxKeys){ window.__uxKeys=true; document.addEventListener('keydown',
     if(dst){ e.preventDefault(); [].forEach.call(tb.querySelectorAll('td[data-a="dd"]'),function(c){ c.setAttribute('tabindex','-1'); }); dst.setAttribute('tabindex','0'); dst.focus(); } } }); }
 function render(){
   if(state.tab==='dist') state.tab='overview';   // Replacement km tab removed (30 Oct 2026); hubs is back as Hub league (6 Nov 2026)
-  state._mc=null; state.F.shareFn=shareFnNow(); var has=state.store.rows.length>0, model=has?addAll(C.compute(state.store,ctx(),state.F)):{}, tabs=[['overview','Overview','chart'],['parts','Part breakup','table'],['movers','Movers','sort'],['hubs','Hub league','sort']].concat(embedTabs()).concat([['settings','Rules & settings','adjust']]);
+  state._mc=null; state.F.shareFn=shareFnNow(); var has=state.store.rows.length>0, model=has?addAll(C.compute(state.store,ctx(),state.F)):{}, tabs=[['overview','Overview','chart'],['parts','Part breakup','table'],['movers','Movers','sort'],['hubs','Hub league','sort'],['cr','Cost review','chart']].concat(embedTabs()).concat([['settings','Rules & settings','adjust']]);
   var emb=EMBEDS[state.tab]; if(emb && !canSeeEmbed(state.tab)){ state.tab='overview'; emb=null; }
-  var body=emb ? '' : !has && state.tab!=='settings' ? viewEmpty() : state.tab==='overview'?viewOverview(model):state.tab==='parts'?viewParts(model):state.tab==='movers'?viewMovers(model):state.tab==='hubs'?viewHubs(model):state.tab==='dist'?viewDist():viewSettings();
+  var body=emb ? '' : !has && state.tab!=='settings' ? viewEmpty() : state.tab==='overview'?viewOverview(model):state.tab==='parts'?viewParts(model):state.tab==='movers'?viewMovers(model):state.tab==='hubs'?viewHubs(model):state.tab==='cr'?viewCostReview(model):state.tab==='dist'?viewDist():viewSettings();
   var _ux=uxCapture();
   root.innerHTML='<div class="hd"><div><h1>RMC Dashboard</h1><p>Wear &amp; Tear (A), Rider-payable (P), Cost to company (C) from the DMS billing export · Net service cost with monthly inputs</p></div><div class="grp"><span class="status" id="svc-status">'+esc(state.msg)+'</span>'
     +'<button class="btn ghost" data-a="reload">'+ic('sort')+' Refresh</button></div></div>'
@@ -2033,6 +2103,8 @@ root.addEventListener('click',function(e){
   if(a==='ddclose'){ state.drill=null; render(); return; }
   if(a==='ddcsv'){ drillCSV(); return; }
   if(a==='tab'){ state.tab=v; ls('tab',v); }
+  else if(a==='crcity'){ state.cr.city=v; }
+  else if(a==='crunit'){ state.cr.unit=v; }
   else if(a==='city'){ var ac=allCities();
     if(v==='ALL') state.F.cities=ac.slice();
     else if(state.F.cities.length===ac.length) state.F.cities=[v];
