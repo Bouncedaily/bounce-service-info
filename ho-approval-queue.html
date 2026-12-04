@@ -831,6 +831,10 @@ function computeVerdict(jc, items){
     if(match && match.catg==='A' && isEarlyReplacement(match.name, p.km_since)){
       var life=standardLifeFor(match.name);
       reasons.push({sev:'bad', text:'"'+p.item+'" replaced at only '+nf(p.km_since)+' km, '+Math.round(100*p.km_since/life)+'% of its '+nf(life)+' km standard life'});
+    } else if(p.km_since==null && p.days_since==null && jc.km_at_jc>0 && /tyre|tire/i.test(p.item||'')){
+      // no earlier replacement on record: the bike's whole odometer is the tyre's life so far
+      var lf=standardLifeFor(p.item);
+      if(lf!=null && jc.km_at_jc < lf*0.9) reasons.push({sev:'bad', text:'"'+p.item+'" requested at only '+nf(jc.km_at_jc)+' km on the bike ('+Math.round(100*jc.km_at_jc/lf)+'% of its '+nf(lf)+' km standard life, no earlier tyre change on record) \u2014 verify tyre condition/video'});
     }
     if(match && match.catg==='W'){
       var dec=WARRANTY_MAP[jc.job_card_number+'||'+match.key];
