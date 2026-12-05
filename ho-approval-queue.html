@@ -240,6 +240,10 @@ tr.row-flag:hover{background:#fee2e2}
   <select id="pf-type" onchange="perfDraw()" style="padding:6px 10px;border:1px solid var(--border2);border-radius:8px;font-size:13px;font-family:inherit">
     <option value="all">All</option><option value="intrip">Intrip</option><option value="endtrip">Endtrip</option>
   </select>
+  <span style="margin-left:6px;font-size:12px;color:var(--muted);font-weight:600">DMS</span>
+  <select id="pf-dms" onchange="perfDraw()" style="padding:6px 10px;border:1px solid var(--border2);border-radius:8px;font-size:13px;font-family:inherit">
+    <option value="">All</option><option value="AGN">AGN</option><option value="In-house">In-house</option>
+  </select>
   <span style="margin-left:6px;font-size:12px;color:var(--muted);font-weight:600">HO User</span>
   <select id="pf-ho-user" onchange="perfDraw()" style="padding:6px 10px;border:1px solid var(--border2);border-radius:8px;font-size:13px;font-family:inherit"><option value="">All HO users</option></select>
   <button class="btn" style="padding:6px 12px;font-size:12px" onclick="perfReset()">Reset</button>
@@ -1195,7 +1199,7 @@ const pfMean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
 function pfFmtD(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function pfMonday(s){const d=new Date(s+'T00:00:00');const off=(d.getDay()+6)%7;d.setDate(d.getDate()-off);return d;}
 
-const PF_CACHE_KEY='hq_perf_cache_v1_v2';
+const PF_CACHE_KEY='hq_perf_cache_v1_v3';
 const PF_CACHE_MAX_AGE_MS=3*60*1000; // 3 min -- fresh enough for a TAT dashboard, avoids a full refetch on every tab switch/refresh
 
 async function perfBoot(){
@@ -1210,7 +1214,7 @@ async function perfBoot(){
 
   try{
     const since=new Date(Date.now()-(PF_WINDOW_DAYS+5)*864e5).toISOString().slice(0,10);
-    const sel='requested_hub,city,request_date,request_hour,tat_minutes,tat_work_minutes,outcome_code,approval_cycle,intrip,dms_jc_id,response_status,reg_number,ho_user,requested_at,responded_at';
+    const sel='dms_type,dms_jc_ref,job_card_id,requested_hub,city,request_date,request_hour,tat_minutes,tat_work_minutes,outcome_code,approval_cycle,intrip,dms_jc_id,response_status,reg_number,ho_user,requested_at,responded_at';
     const base=SB+'/rest/v1/ho_approval_tat?select='+encodeURIComponent(sel)+'&request_date=gte.'+since+'&order=requested_at.asc';
     // Single large-limit fetch instead of looping in 1000-row pages -- each
     // round trip through this project's REST API carries several seconds of
@@ -1231,12 +1235,13 @@ async function perfBoot(){
 }
 
 function perfBootFinish(all){
+  all=all.filter(r=>!/recall/i.test(r.response_status||''));   // recalled-by-technician requests are not counted
   const since=new Date(Date.now()-(PF_WINDOW_DAYS+5)*864e5).toISOString().slice(0,10);
   const hubs=[...new Set(all.map(r=>r.requested_hub).filter(Boolean))].sort();
   const ix=Object.fromEntries(hubs.map((h,i)=>[h,i]));
   const hubCity={};
   all.forEach(r=>{ if(r.requested_hub!=null) hubCity[ix[r.requested_hub]]=r.city||'Other'; });
-  const rows=all.map(r=>[ix[r.requested_hub],r.request_date,r.request_hour,r.tat_minutes,r.outcome_code,r.approval_cycle,r.intrip?1:0,r.tat_work_minutes,r.dms_jc_id,r.response_status,r.reg_number,r.ho_user||null,r.requested_at||null,r.responded_at||null]);
+  const rows=all.map(r=>[ix[r.requested_hub],r.request_date,r.request_hour,r.tat_minutes,r.outcome_code,r.approval_cycle,r.intrip?1:0,r.tat_work_minutes,String(r.dms_jc_ref||r.dms_jc_id||('j'+r.job_card_id)),r.response_status,r.reg_number,r.ho_user||null,r.requested_at||null,r.responded_at||null,r.dms_type||'AGN']);
   const ds=rows.map(r=>r[1]).filter(Boolean).sort();
   PFD={hubs,rows,hubCity,dmin:ds.length?ds[0]:since,dmax:ds.length?ds[ds.length-1]:since};
 
@@ -1294,6 +1299,7 @@ function perfReset(){
   document.getElementById('pf-city').value=''; pfPopulateHubs('');
   document.getElementById('pf-type').value='all';
   document.getElementById('pf-ho-user').value='';
+  document.getElementById('pf-dms').value='';
   perfDraw();
 }
 
@@ -1344,11 +1350,13 @@ function pfTAT(r){ return r[3]; } // raw clock-time TAT in minutes
 function pfFilt(){
   const city=document.getElementById('pf-city').value, hub=document.getElementById('pf-hub').value, typ=document.getElementById('pf-type').value;
   const hoUser=document.getElementById('pf-ho-user').value;
+  const dmsT=document.getElementById('pf-dms').value;
   return PFD.rows.filter(r=> r[1]>=pfFrom && r[1]<=pfTo
     && (!city || PFD.hubCity[r[0]]===city)
     && (!hub || PFD.hubs[r[0]]===hub)
     && (typ==='all' || r[6]===(typ==='intrip'?1:0))
-    && (!hoUser || r[11]===hoUser) );
+    && (!hoUser || r[11]===hoUser)
+    && (!dmsT || r[14]===dmsT) );
 }
 
 // The system is supposed to tag a rejected job card's next row with
