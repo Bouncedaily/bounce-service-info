@@ -644,6 +644,7 @@ function renderPartsTable(jc, items){
     if(est!=null) return '<span title="Estimate (not billed on this job card yet): median price of this part on its last 100 billed lines'+(basis&&basis!=='any'?' in category '+esc(basis):' (any category)')+', × requested qty." style="color:var(--muted)">~₹'+nf(Math.round(est))+'</span>';
     return '<span class="na-life" title="Not billed on this job card yet, and this part has never been billed with a price">—</span>';
   };
+  var inHouse = jc.dms_type==='In-house';
   var usedKeys = {};
   var rows = parts.map(function(p){
     var match = items.find(function(it){ return !usedKeys[it.key] && it.name && norm(it.name)===norm(p.item); });
@@ -655,6 +656,10 @@ function renderPartsTable(jc, items){
       checkCell = '<span class="bad-life">' + suspSetText(ssr) + '</span>';
     }
     var draftCell = p.in_ptc ? '<span class="ok-life">Added in draft JC</span>' : '<span class="bad-life">Not added in draft JC</span>';
+    if(inHouse){   // in-house DMS: no draft JC to compare with -- show who added the part instead
+      var ab=p.added_by||'Unknown';
+      draftCell='<span class="'+(ab==='Unknown'?'na-life':'ok-life')+'">'+esc(ab)+'</span>';
+    }
     var earlyRow = match && match.catg==='A' && isEarlyReplacement(match.name, p.km_since);
     return '<tr'+((earlyRow||isSuspSetPart(jc, p.item))?' class="row-flag"':'')+'><td>'+esc(p.item)+'</td><td>'+lastReplaced(p, jc.km_at_jc)+refurbNote(p)+'</td><td>'+draftCell+'</td><td>'+catCell+'</td><td>'+qtyCell(p.item, match?match.qty:null)+'</td><td class="num">'+amtCell(p.amount, p.est_amount, p.est_basis)+'</td><td>'+checkCell+'</td></tr>';
   });
@@ -667,7 +672,7 @@ function renderPartsTable(jc, items){
     rows.push('<tr><td>'+label+'</td><td class="na-life">no name to check</td><td class="bad-life">Not added in draft JC</td><td>'+catChip(it.catg)+'</td><td>'+qtyCell(it.name, it.qty)+'</td><td class="num">—</td><td>'+checkCell+'</td></tr>');
   });
   if(!rows.length) return '<div class="nolink">No parts listed in DMS for this job card (labour / manual JC).</div>';
-  return '<table><thead><tr><th>Part to be changed</th><th>Last replaced (this bike)</th><th>In draft JC</th><th>Cat</th><th>Qty</th><th class="num">Amount</th><th>Warranty / life check</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>';
+  return '<table><thead><tr><th>Part to be changed</th><th>Last replaced (this bike)</th><th>'+(inHouse?'Added by':'In draft JC')+'</th><th>Cat</th><th>Qty</th><th class="num">Amount</th><th>Warranty / life check</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>';
 }
 function warrantyCell(jc, it){
   var dec=WARRANTY_MAP[jc.job_card_number+'||'+it.key];
