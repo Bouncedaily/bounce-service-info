@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<script src="auth-guard.js"></script><!-- login required: no session -> login page -->
+<script src="error-log.js"></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hub Board</title>
+<style>
+:root{--bg:#f4f1ec;--card:#fff;--border:#e6e1d8;--text:#1c1917;--muted:#78716c;--red:#dc2626;--font:'Inter',system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;min-height:100%;background:var(--bg);color:var(--text);font-family:var(--font);-webkit-font-smoothing:antialiased}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:16px 24px;background:#fff;border-bottom:1px solid var(--border)}
+.brand{font-size:30px;font-weight:800;color:var(--red);letter-spacing:-.5px}
+.title{font-size:26px;font-weight:700}
+.filters{display:flex;gap:10px;margin-left:12px;flex-wrap:wrap}
+select{padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:#fff;color:var(--text);font-family:inherit}
+.clock{margin-left:auto;text-align:right}
+.clock b{display:block;font-size:30px;font-weight:700;line-height:1.1}
+.clock span{font-size:12px;color:var(--muted)}
+.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:20px 24px}
+@media(max-width:900px){.board{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.board{grid-template-columns:1fr;padding:14px 16px}.top{padding:14px 16px}}
+.col{background:#fff;border:1px solid var(--border);border-radius:16px;min-height:300px;overflow:hidden}
+.colh{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border)}
+.colh h2{margin:0;font-size:20px;font-weight:700}
+.cnt{min-width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;padding:0 10px}
+.c1 .cnt{background:#dbeafe;color:#1d4ed8}.c2 .cnt{background:#fef3c7;color:#a16207}.c3 .cnt{background:#ede9fe;color:#6d28d9}.c4 .cnt{background:#dcfce7;color:#15803d}
+.cards{padding:14px;display:flex;flex-direction:column;gap:10px}
+.none{text-align:center;color:var(--muted);padding:34px 0;font-size:16px}
+.cd{border:1px solid var(--border);border-radius:14px;padding:12px 14px}
+.cd .reg{font-size:22px;font-weight:800;letter-spacing:.2px}
+.cd .row{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-top:2px;font-size:14px;color:var(--muted)}
+.cd .age{font-weight:700;color:var(--text);white-space:nowrap}
+.cd .age.late{color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:12px;font-weight:600;padding:3px 10px;border-radius:12px;background:#f1f5f9;color:#475569}
+.chip.tech{background:#dcfce7;color:#15803d}.chip.ho{background:#dbeafe;color:#1d4ed8}.chip.hub{background:#f5f5f4;color:#57534e}
+.foot{padding:0 24px 20px;font-size:12px;color:var(--muted)}
+</style></head>
+<body>
+<div class="top">
+  <span class="brand">bounce</span><span class="title" id="ttl">Hub Board</span>
+  <div class="filters">
+    <select id="city" onchange="onCity()"><option value="">All cities</option></select>
+    <select id="hub" onchange="render()"><option value="">All hubs</option></select>
+  </div>
+  <div class="clock"><b id="clk">--</b><span id="upd">Loading…</span></div>
+</div>
+<div class="board">
+  <div class="col c1"><div class="colh"><h2>Bike check</h2><div class="cnt" id="n1">0</div></div><div class="cards" id="b1"></div></div>
+  <div class="col c2"><div class="colh"><h2>Repair</h2><div class="cnt" id="n2">0</div></div><div class="cards" id="b2"></div></div>
+  <div class="col c3"><div class="colh"><h2>Quality check</h2><div class="cnt" id="n3">0</div></div><div class="cards" id="b3"></div></div>
+  <div class="col c4"><div class="colh"><h2>Ready for pick up</h2><div class="cnt" id="n4">0</div></div><div class="cards" id="b4"></div></div>
+</div>
+<div class="foot">Running-repair bikes on the in-house DMS only. Minutes are time in the current stage. Refreshes every 30 seconds.</div>
+<script>
+const SB='https://fuslpeyhpmofzijrotkb.supabase.co';
+const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ1c2xwZXlocG1vZnppanJvdGtiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg3NDg0NDgsImV4cCI6MjA5NDMyNDQ0OH0.IGtWV-bus0Tc1i3z7hWuFZEda06q8L31YyBgiOFujbs';
+function userToken(){
+  try{ var t=(JSON.parse(localStorage.getItem('sb_session')||'{}').access_token)||''; if(!t) return ANON;
+    var exp=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp||0;
+    return exp*1000>Date.now()+30000?t:ANON; }catch(e){ return ANON; }
+}
+let ROWS=[], LOADED=0;
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+// in-house DMS status -> board column
+function stage(st){
+  st=String(st||'').toLowerCase();
+  if(st==='repair') return 2;
+  if(st==='fiqc') return 3;
+  if(/ready|pick|rfd|closed/.test(st)) return 4;
+  return 1;   // inspection, ho_approval, pending, anything new
+}
+function ago(m){
+  if(m<60) return m+' min';
+  if(m<1440) return Math.floor(m/60)+'h '+(m%60)+'m';
+  return Math.floor(m/1440)+'d '+Math.floor((m%1440)/60)+'h';
+}
+async function load(){
+  try{
+    var r=await fetch(SB+'/rest/v1/rpc/get_hub_board',{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+userToken(),'Content-Type':'application/json'},body:'{}'});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    ROWS=await r.json(); LOADED=Date.now();
+    fillCities(); render();
+  }catch(e){ document.getElementById('upd').textContent='Could not load ('+e.message+')'; }
+}
+function fillCities(){
+  var cs=[...new Set(ROWS.map(function(r){return r.city;}).filter(Boolean))].sort();
+  var el=document.getElementById('city'), cur=el.value;
+  el.innerHTML='<option value="">All cities</option>'+cs.map(function(c){return '<option>'+esc(c)+'</option>';}).join('');
+  el.value=cs.indexOf(cur)>=0?cur:'';
+  fillHubs();
+}
+function fillHubs(){
+  var city=document.getElementById('city').value;
+  var hs=[...new Set(ROWS.filter(function(r){return !city||r.city===city;}).map(function(r){return r.hub;}).filter(Boolean))].sort();
+  var el=document.getElementById('hub'), cur=el.value;
+  el.innerHTML='<option value="">All hubs</option>'+hs.map(function(h){return '<option>'+esc(h)+'</option>';}).join('');
+  el.value=hs.indexOf(cur)>=0?cur:'';
+}
+function onCity(){ fillHubs(); render(); }
+function render(){
+  var city=document.getElementById('city').value, hub=document.getElementById('hub').value;
+  var list=ROWS.filter(function(r){return (!city||r.city===city)&&(!hub||r.hub===hub);});
+  document.getElementById('ttl').textContent=hub||city||'All hubs';
+  var cols={1:[],2:[],3:[],4:[]};
+  list.forEach(function(r){ cols[stage(r.status)].push(r); });
+  [1,2,3,4].forEach(function(k){
+    var a=cols[k].sort(function(x,y){return y.mins-x.mins;});
+    document.getElementById('n'+k).textContent=a.length;
+    document.getElementById('b'+k).innerHTML=a.length?a.map(function(r){
+      return '<div class="cd"><div class="reg">'+esc(r.reg)+'</div>'+
+        '<div class="row"><span>'+(r.rider?'Rider: '+esc(r.rider):'&nbsp;')+'</span><span class="age'+(r.mins>=120?' late':'')+'">'+ago(r.mins)+'</span></div>'+
+        '<div class="chips">'+(r.tech?'<span class="chip tech">'+esc(r.tech)+'</span>':'')+(r.with_ho?'<span class="chip ho">With HO</span>':'')+(!hub?'<span class="chip hub">'+esc(r.hub)+'</span>':'')+'</div></div>';
+    }).join(''):'<div class="none">None</div>';
+  });
+  tick();
+}
+function tick(){
+  var d=new Date();
+  document.getElementById('clk').textContent=d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toLowerCase();
+  if(LOADED) document.getElementById('upd').textContent='Updated '+new Date(LOADED).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toLowerCase();
+}
+setInterval(tick,15000);
+setInterval(load,30000);
+load();
+</script>
+</body></html>
