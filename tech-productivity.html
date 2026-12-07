@@ -139,20 +139,20 @@ async function load(){
 function rows(){
   const q=$('q').value.trim().toLowerCase();
   return RAW.rows.filter(r=>(!q||r.tech.toLowerCase().includes(q))).map(r=>({...r,jpd:r.active_days?r.jcs/r.active_days:0,
-    cbp:pct(r.comebacks,r.rr_matured),rejp:pct(r.ho_rej,r.ho_cycles),fpp:pct(r.first_pass,r.ho_jcs),sbp:pct(r.jcs_sentback,r.ho_jcs),fqf:r.fiqc_fails,lpct:(+r.repair_hrs_lab>0)?(+r.prod_hrs)/(+r.repair_hrs_lab)*100:null}));
+    cbp:pct(r.comebacks,r.rr_matured),rejp:pct(r.ho_rej,r.ho_cycles),fpp:pct(r.first_pass,r.ho_jcs),sbp:pct(r.jcs_sentback,r.ho_jcs),fqf:r.fiqc_fails,lpct:(+r.repair_hrs>0)?(+r.prod_hrs)/(+r.repair_hrs)*100:null}));
 }
 function signals(R){
   const q=R.filter(r=>r.sbp!=null&&r.ho_jcs>=5);
   const mj=med(R.map(r=>r.jpd)),ms=med(q.map(r=>r.sbp));
   R.forEach(r=>{
-    if(r.sbp==null||r.ho_jcs<5){r.sig='ok';return}
+    if(r.sbp==null||r.ho_jcs<5){r.sig='few';return}
     const fast=r.jpd>=mj,slow=r.jpd<mj*0.75,bad=r.sbp>ms*1.25,good=r.sbp<=ms;
     r.sig=fast&&good?'star':fast&&bad?'fast':slow&&bad?'help':slow&&good?'care':'ok';
   });
   return {mj,ms};
 }
-const SIG={star:['Star','sg-star'],fast:['Fast, check quality','sg-fast'],care:['Careful but slow','sg-care'],help:['Needs support','sg-help'],ok:['On track','sg-ok']};
-const SIGCOL={star:'#16a34a',fast:'#d97706',care:'#2563eb',help:'#dc2626',ok:'#94a3b8'};
+const SIG={star:['Star','sg-star'],fast:['Fast, check quality','sg-fast'],care:['Careful but slow','sg-care'],help:['Needs support','sg-help'],ok:['On track','sg-ok'],few:['Too few HO jobs','sg-ok']};
+const SIGCOL={few:'#cbd5e1',star:'#16a34a',fast:'#d97706',care:'#2563eb',help:'#dc2626',ok:'#94a3b8'};
 function delta(cur,prev,lowGood,unit,dec){
   if(prev==null||cur==null||!OV.cmp_ok)return '<div class="kd n">no earlier period to compare</div>';
   const d=cur-prev;if(Math.abs(d)<(dec?0.05:0.5))return '<div class="kd n">flat vs previous period</div>';
@@ -168,7 +168,7 @@ function render(){
   const n=OV.now,p=OV.prev,ob=OV.open_by_stage||[],openN=OV.open_total||0,over24=ob.reduce((a,x)=>a+x.over24,0),nt=ob.reduce((a,x)=>a+x.no_tech,0);
   const K=(v,l,d)=>`<div class="kpi"><div class="kv">${v}</div><div class="kl">${l}</div>${d||''}</div>`;
   // one row per technician (a technician working in two hubs is combined)
-  const TM={};R.forEach(r=>{const t=TM[r.tech]||(TM[r.tech]={jcs:0,days:0,hrs:0,dms:0});t.jcs+=r.jcs;t.days+=r.active_days;t.hrs+=(+r.clock_hrs||0);t.dms+=(+r.prod_hrs||0)});
+  const TM={};R.forEach(r=>{const t=TM[r.tech]||(TM[r.tech]={jcs:0,days:0,hrs:0,dms:0});t.jcs+=r.jcs;t.days+=(+r.idle_days||0);t.hrs+=(+r.busy_hrs||0);t.dms+=(+r.prod_hrs||0)});
   const TL=Object.values(TM),nT=TL.length,sumH=TL.reduce((a,t)=>a+t.hrs,0),sumD=TL.reduce((a,t)=>a+t.days,0),sumDms=TL.reduce((a,t)=>a+t.dms,0),sumJ=TL.reduce((a,t)=>a+t.jcs,0);
   const met=TL.filter(t=>t.days&&t.hrs/t.days>=STD_HRS).length,below=nT-met;
   const hpd=sumD?sumH/sumD:null;
@@ -177,7 +177,7 @@ function render(){
     K(nT.toLocaleString(),'Technicians','<div class="kd n">with at least 1 job card closed</div>')+
     K((n.jcs||0).toLocaleString(),'Job cards closed',delta(n.jcs,p.jcs,false,'',0))+
     K(sumD?(sumJ/sumD).toFixed(1):'–','Job cards per technician per day','<div class="kd n">total job cards ÷ total active days</div>')+
-    K(hpd==null?'–':hpd.toFixed(1),'Productive hrs per technician per day','<div class="kd n">total productive hrs ÷ total active days</div>')+
+    K(hpd==null?'–':hpd.toFixed(1),'Productive hrs per technician per day',`<div class="kd n">median technician ${(()=>{const m=med(TL.filter(t=>t.days).map(t=>t.hrs/t.days));return m==null?'–':m.toFixed(1)})()} · max 7.5 a day</div>`)+
     K(mp==null?'–':mp+'%','Technicians meeting '+STD_HRS+' productive hrs',`<div class="kd ${mp!=null&&mp>=50?'g':'b'}">${met} of ${nT} technicians</div>`)+
     K(mp==null?'–':(100-mp)+'%','Technicians below '+STD_HRS+' productive hrs',`<div class="kd ${mp!=null&&mp<50?'b':'n'}">${below} of ${nT} technicians</div>`);
   $('kpis2').innerHTML=
@@ -238,7 +238,7 @@ function pipe(ob,openN){
 }
 const TCOLS=[
  {k:'tech',l:'Technician',left:1},{k:'hub',l:'Hub',left:1},{k:'sig',l:'Signal',left:1},
- {k:'jcs',l:'Job cards'},{k:'clock_hrs',l:'Productive hrs'},{k:'prod_hrs',l:'DMS productive hrs'},{k:'repair_hrs',l:'Repair hrs'},{k:'lpct',l:'DMS labour % of repair hrs'},{k:'nonprod_hrs',l:'Non-productive hrs'},{k:'idle_hrs',l:'Idle hrs'},{k:'jpd',l:'Per active day'},{k:'active_days',l:'Active days'},
+ {k:'jcs',l:'Job cards'},{k:'busy_hrs',l:'Productive hrs'},{k:'prod_hrs',l:'DMS productive hrs'},{k:'repair_hrs',l:'Repair hrs'},{k:'lpct',l:'DMS labour % of repair hrs'},{k:'nonprod_hrs',l:'Non-productive hrs'},{k:'idle_hrs',l:'Idle hrs'},{k:'jpd',l:'Per active day'},{k:'active_days',l:'Active days'},
  {k:'avg_tat_min',l:'Avg time'},{k:'med_tat_min',l:'Median time'},
  {k:'med_repair',l:'Repair (median)'},{k:'med_assign',l:'Assign wait'},
  {k:'sbp',l:'Sent back by HO'},{k:'fqf',l:'FIQC fails'},{k:'cbp',l:'Comeback % (7d)'}
@@ -259,12 +259,12 @@ function techTable(){
   const cl=(v,m,lowGood)=>{if(v==null||m==null||!m)return '';const r=v/m;if(lowGood)return r>1.3?'lo':r<0.75?'hi':'';return r>1.3?'hi':r<0.75?'lo':''};
   $('tb').innerHTML=R.length?R.map((r,i)=>`<tr class="row" onclick='drill(${JSON.stringify(r.tech).replace(/'/g,"&#39;")},${JSON.stringify(r.hub).replace(/'/g,"&#39;")})'>
     <td class="rk">${i+1}</td><td class="l"><b>${esc(r.tech)}</b></td><td class="l">${esc(r.hub)}</td><td class="l"><span class="pill ${SIG[r.sig][1]}">${SIG[r.sig][0]}</span></td>
-    <td>${r.jcs}</td><td title="Inspection (up to 1 h) + repair clock time on ${r.jcs} job cards">${(+r.clock_hrs).toFixed(1)}<span class="sub">${r.active_days?(r.clock_hrs/r.active_days).toFixed(1):'0.0'} / day</span></td><td title="Labour hours billed on ${r.jcs_with_labour} of ${r.jcs} job cards">${(+r.prod_hrs).toFixed(1)}<span class="sub">${r.active_days?(r.prod_hrs/r.active_days).toFixed(1):'0.0'} / day</span></td><td title="Repair stage clock time on ${r.jcs} job cards">${(+r.repair_hrs).toFixed(1)}<span class="sub">${r.active_days?(r.repair_hrs/r.active_days).toFixed(1):'0.0'} / day</span></td><td title="DMS labour hrs ÷ repair hrs, on job cards that have labour data">${r.lpct==null?'–':r.lpct.toFixed(0)+'%'}</td><td title="Job cards waiting on HO approval (inside the 10 AM to 7 PM shift, overlaps counted once)">${(+r.nonprod_hrs||0).toFixed(1)}</td><td title="${STD_HRS} h a day minus productive and non-productive time, per day the technician had a job card in progress">${(+r.idle_hrs||0).toFixed(1)}<span class="sub">${r.idle_days?Math.round((+r.idle_hrs||0)/(r.idle_days*STD_HRS)*100):0}% of shift</span></td><td class="${cl(r.jpd,jm,false)}">${r.jpd.toFixed(1)}</td><td>${r.active_days}</td>
+    <td>${r.jcs}</td><td title="Inspection (up to 1 h) + repair time inside the 10 AM to 7 PM shift, overlapping job cards counted once, at most 7.5 h a day">${(+r.busy_hrs||0).toFixed(1)}<span class="sub">${r.idle_days?((+r.busy_hrs||0)/r.idle_days).toFixed(1):'0.0'} / day</span></td><td title="Labour hours billed on ${r.jcs_with_labour} of ${r.jcs} job cards">${(+r.prod_hrs).toFixed(1)}<span class="sub">${r.active_days?(r.prod_hrs/r.active_days).toFixed(1):'0.0'} / day</span></td><td title="Repair stage clock time on ${r.jcs} job cards">${(+r.repair_hrs).toFixed(1)}<span class="sub">${r.active_days?(r.repair_hrs/r.active_days).toFixed(1):'0.0'} / day</span></td><td title="DMS productive hrs ÷ repair hrs (both columns as shown). Job cards without labour data lower it; above 100% means billed labour is more than the repair clock time">${r.lpct==null?'–':r.lpct.toFixed(0)+'%'}</td><td title="Job cards waiting on HO approval (inside the 10 AM to 7 PM shift, overlaps counted once)">${(+r.nonprod_hrs||0).toFixed(1)}</td><td title="${STD_HRS} h a day minus productive and non-productive time, per day the technician had a job card in progress">${(+r.idle_hrs||0).toFixed(1)}<span class="sub">${r.idle_days?Math.round((+r.idle_hrs||0)/(r.idle_days*STD_HRS)*100):0}% of shift</span></td><td class="${cl(r.jpd,jm,false)}">${r.jpd.toFixed(1)}</td><td>${r.active_days}</td>
     <td>${fmtMin(r.avg_tat_min)}</td><td class="${cl(r.med_tat_min,tm,true)}">${fmtMin(r.med_tat_min)}</td>
     <td>${fmtMin(r.med_repair)}</td><td>${fmtMin(r.med_assign)}</td>
     <td class="${r.ho_jcs>=5?cl(r.sbp,signals_ms,true):''}">${fp(r.sbp)}<span class="sub">${r.jcs_sentback}/${r.ho_jcs}</span></td>
     <td class="${r.fqf?'mid':''}">${r.fqf}</td><td>${fp(r.cbp)}<span class="sub">${r.comebacks}/${r.rr_matured}</span></td></tr>`).join(''):'<tr><td colspan="19" class="empty">No technicians match the filters.</td></tr>';
-  $('note').innerHTML='Signal compares each technician with the group median (needs at least 5 job cards that went to HO): <b>Star</b> = at or above median speed and at or below median send-backs; <b>Fast, check quality</b> = fast but send-backs 25% above median; <b>Careful but slow</b> = under 75% of median speed with normal send-backs; <b>Needs support</b> = slow and high send-backs. Productive hrs = clock time on the technician job cards: inspection + repair, but when inspection took more than 1 h it is treated as waiting and only repair time counts (a repair stage over 24 h is also left out; job cards open in parallel can add up to more than 8 h a day). Repair hrs = repair stage clock time (a repair over 24 h is left out). DMS labour % of repair hrs = DMS productive hrs ÷ repair hrs, counted only on job cards that have labour data. Non-productive hrs = time inside the 10 AM to 7 PM shift when the technician had a job card waiting on HO approval, with no productive work at the same time (an approval wait over 24 h is left out). Idle hrs = each day, 7.5 h minus productive and non-productive time (never below 0), added over the days the technician had a job card in progress; the time is placed on the day it happened, not the closing date. DMS productive hrs = labour hours billed on those job cards from the job card details (cards with no parts carry no labour time, so it can understate). Time = created → closed (average ignores cards over 24 h). HO rejection % = send-backs ÷ (send-backs + approvals). Comeback = Intrip job card whose bike returned within 7 days, counted for cards closed at least 7 days ago. Source: job card lifecycle feed (in-house DMS hubs, from 26 Nov 2026).';
+  $('note').innerHTML='Signal compares each technician with the group median (needs at least 5 job cards that went to HO): <b>Star</b> = at or above median speed and at or below median send-backs; <b>Fast, check quality</b> = fast but send-backs 25% above median; <b>Careful but slow</b> = under 75% of median speed with normal send-backs; <b>Needs support</b> = slow and high send-backs. Productive hrs = inspection (when it took 1 h or less) + repair, placed on the day it happened, only inside the 10 AM to 7 PM shift, overlapping job cards counted once, never more than 7.5 h a day (a repair stage over 24 h is left out). Productive + non-productive + idle always add up to 7.5 h on each day with a job card in progress. Repair hrs = repair stage clock time (a repair over 24 h is left out). DMS labour % of repair hrs = DMS productive hrs ÷ repair hrs, counted only on job cards that have labour data. Non-productive hrs = time inside the 10 AM to 7 PM shift when the technician had a job card waiting on HO approval, with no productive work at the same time (an approval wait over 24 h is left out). Idle hrs = each day, 7.5 h minus productive and non-productive time (never below 0), added over the days the technician had a job card in progress; the time is placed on the day it happened, not the closing date. DMS productive hrs = labour hours billed on those job cards from the job card details (cards with no parts carry no labour time, so it can understate). Time = created → closed; average and median use the same closed job cards, so a few long-stuck cards pull the average well above the median. Technicians with fewer than 5 job cards sent to HO show "Too few HO jobs" instead of a signal. Comeback % stays blank until the technician has intrip job cards closed at least 7 days ago (the feed starts 26 Nov). Comeback = Intrip job card whose bike returned within 7 days, counted for cards closed at least 7 days ago. Source: job card lifecycle feed (in-house DMS hubs, from 26 Nov 2026).';
 }
 function hubTable(){
   const H=sorted((OV.hub_stages||[]));head(HCOLS);$('tabnote').textContent=H.length+' hubs';
@@ -292,8 +292,8 @@ async function drill(t,h){
 function closeM(){$('modal').style.display='none'}
 function csv(){
   if(!window._R||!window._R.length)return;
-  const h=['Technician','Hub','City','Signal','Job cards','Productive hrs','DMS productive hrs','Repair hrs','DMS labour % of repair hrs','Non-productive hrs','Idle hrs','Active days','Per active day','Avg time (min)','Median time (min)','Repair median (min)','Assign wait median (min)','Inspection median (min)','HO job cards','Sent back by HO','HO send-backs','First-pass %','FIQC fails','Intrip matured','Comebacks','Comeback %','Intrip','Submission','Manual'];
-  const L=window._R.map(r=>[r.tech,r.hub,r.city,SIG[r.sig][0],r.jcs,r.clock_hrs,r.prod_hrs,r.repair_hrs,r.lpct==null?'':r.lpct.toFixed(1),r.nonprod_hrs,r.idle_hrs,r.active_days,r.jpd.toFixed(2),r.avg_tat_min,r.med_tat_min,r.med_repair,r.med_assign,r.med_inspect,r.ho_jcs,r.jcs_sentback,r.ho_rej,r.fpp==null?'':r.fpp.toFixed(1),r.fiqc_fails,r.rr_matured,r.comebacks,r.cbp==null?'':r.cbp.toFixed(1),r.n_intrip,r.n_sub,r.n_man]);
+  const h=['Technician','Hub','City','Signal','Job cards','Productive hrs','Raw clock hrs (overlaps added)','DMS productive hrs','Repair hrs','DMS labour % of repair hrs','Non-productive hrs','Idle hrs','Active days','Per active day','Avg time (min)','Median time (min)','Repair median (min)','Assign wait median (min)','Inspection median (min)','HO job cards','Sent back by HO','HO send-backs','First-pass %','FIQC fails','Intrip matured','Comebacks','Comeback %','Intrip','Submission','Manual'];
+  const L=window._R.map(r=>[r.tech,r.hub,r.city,SIG[r.sig][0],r.jcs,r.busy_hrs,r.clock_hrs,r.prod_hrs,r.repair_hrs,r.lpct==null?'':r.lpct.toFixed(1),r.nonprod_hrs,r.idle_hrs,r.active_days,r.jpd.toFixed(2),r.avg_tat_min,r.med_tat_min,r.med_repair,r.med_assign,r.med_inspect,r.ho_jcs,r.jcs_sentback,r.ho_rej,r.fpp==null?'':r.fpp.toFixed(1),r.fiqc_fails,r.rr_matured,r.comebacks,r.cbp==null?'':r.cbp.toFixed(1),r.n_intrip,r.n_sub,r.n_man]);
   const t=[h,...L].map(a=>a.map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='technician_productivity_'+PER.s+'_'+PER.e+'.csv';a.click();
 }
