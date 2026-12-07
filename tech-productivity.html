@@ -157,6 +157,7 @@ function delta(cur,prev,lowGood,unit,dec){
   const good=lowGood?d<0:d>0;
   return `<div class="kd ${good?'g':'b'}">${d>0?'▲':'▼'} ${Math.abs(d).toFixed(dec||0)}${unit||''} vs previous period</div>`;
 }
+const STD_HRS=7.5; // standard productive hrs per technician per day
 function render(){
   if(!RAW||!OV)return;
   const R=rows();const {mj,ms}=signals(R);signals_ms=ms;window._R=R;
@@ -164,12 +165,25 @@ function render(){
   OV.cmp_ok=RAW.feed_from&&addDays(PER.s,-(Math.round((new Date(PER.e)-new Date(PER.s))/864e5)+1))>=RAW.feed_from;
   const n=OV.now,p=OV.prev,ob=OV.open_by_stage||[],openN=OV.open_total||0,over24=ob.reduce((a,x)=>a+x.over24,0),nt=ob.reduce((a,x)=>a+x.no_tech,0);
   const K=(v,l,d)=>`<div class="kpi"><div class="kv">${v}</div><div class="kl">${l}</div>${d||''}</div>`;
+  // one row per technician (a technician working in two hubs is combined)
+  const TM={};R.forEach(r=>{const t=TM[r.tech]||(TM[r.tech]={jcs:0,days:0,hrs:0,dms:0});t.jcs+=r.jcs;t.days+=r.active_days;t.hrs+=(+r.clock_hrs||0);t.dms+=(+r.prod_hrs||0)});
+  const TL=Object.values(TM),nT=TL.length,sumH=TL.reduce((a,t)=>a+t.hrs,0),sumD=TL.reduce((a,t)=>a+t.days,0),sumDms=TL.reduce((a,t)=>a+t.dms,0),sumJ=TL.reduce((a,t)=>a+t.jcs,0);
+  const met=TL.filter(t=>t.days&&t.hrs/t.days>=STD_HRS).length,below=nT-met;
+  const cbN=R.reduce((a,r)=>a+(r.comebacks||0),0),cbD=R.reduce((a,r)=>a+(r.rr_matured||0),0);
+  const hpd=sumD?sumH/sumD:null;
   $('kpis').innerHTML=
+    K(nT.toLocaleString(),'Technicians','<div class="kd n">with at least 1 job card closed</div>')+
     K((n.jcs||0).toLocaleString(),'Job cards closed',delta(n.jcs,p.jcs,false,'',0))+
-    K((n.per_tech_day==null?'–':(+n.per_tech_day).toFixed(1)),'Per technician per day',delta(n.per_tech_day,p.per_tech_day,false,'',1))+
+    K(nT?(sumJ/nT).toFixed(1):'–','Job cards per technician','<div class="kd n">average over the period</div>')+
+    K((n.per_tech_day==null?'–':(+n.per_tech_day).toFixed(1)),'Job cards per technician per day',delta(n.per_tech_day,p.per_tech_day,false,'',1))+
+    K(hpd==null?'–':hpd.toFixed(1),'Productive hrs per technician per day','<div class="kd n">inspection + repair clock time</div>')+
+    K(sumD?(sumDms/sumD).toFixed(1):'–','DMS productive hrs per technician per day','<div class="kd n">labour hrs billed on job cards</div>')+
+    K(nT?(met/nT*100).toFixed(0)+'%':'–','Technicians meeting '+STD_HRS+' productive hrs',`<div class="kd ${nT&&met/nT>=0.5?'g':'b'}">${met} of ${nT} technicians</div>`)+
+    K(nT?(below/nT*100).toFixed(0)+'%':'–','Technicians below '+STD_HRS+' productive hrs',`<div class="kd ${nT&&below/nT>0.5?'b':'n'}">${below} of ${nT} technicians</div>`)+
     K(fmtMin(n.med_total),'Median time, created → closed',delta(n.med_total,p.med_total,true,'m',0))+
     K(fp(n.over24_pct),'Closed after more than 24 h',delta(n.over24_pct,p.over24_pct,true,' pts',1))+
     K(fp(n.sentback_pct),'Sent back by HO',delta(n.sentback_pct,p.sentback_pct,true,' pts',1))+
+    K(cbD?(cbN/cbD*100).toFixed(1)+'%':'–','Repeat visits within 7 days',`<div class="kd n">${cbN} of ${cbD} intrip job cards</div>`)+
     K(n.fiqc_fails||0,'FIQC fails','<div class="kd n">in this period</div>')+
     K(openN.toLocaleString(),'Open now',`<div class="kd ${over24>openN*0.3?'b':'n'}">${over24} open over 24 h${nt?` · ${nt} unassigned`:''}</div>`);
   insights(R,n,ob,nt,over24,openN);
