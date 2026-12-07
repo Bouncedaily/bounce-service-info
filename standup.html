@@ -71,7 +71,7 @@ async function load(){
     getJSON('standup_daily?data_date=eq.'+prevDate(d)+'&select=hub_name,oos_end'),
     getJSON('standup_manual?data_date=eq.'+d)
   ]);
-  DAILY=res[0]; PREV={}; res[1].forEach(function(r){var hub=(r.hub_name||'').replace(/^Flipkart hub - /i,'');PREV[hub]=(PREV[hub]||0)+r.oos_end;});
+  DAILY=res[0]; PREV={}; res[1].forEach(function(r){if(/^\s*IM\s*-/i.test(r.hub_name||''))return;var hub=(r.hub_name||'').replace(/^Flipkart hub - /i,'');PREV[hub]=(PREV[hub]||0)+r.oos_end;});
   MANUAL={}; res[2].forEach(function(r){MANUAL[r.hub_name]=r;});
   render();
   document.getElementById('status').textContent='Synced '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
@@ -83,6 +83,7 @@ function render(){
   var fCity=csel.value;
   var merged={};
   DAILY.forEach(function(r){
+    if(/^\s*IM\s*-/i.test(r.hub_name||'')) return;   // IM hubs (IM - ... / IM-...) are not shown on Standup
     var hub=(r.hub_name||'').replace(/^Flipkart hub - /i,'');
     var mm=merged[hub]||(merged[hub]={hub_name:hub,city:r.city,inflow:0,fleet_exchange:0,rr:0,outflow_oos:0,pdi:0,b2c:0,oos_end:0,techs_auto:0,prod_hrs_auto:0});
     mm.inflow+=r.inflow||0;mm.fleet_exchange+=r.fleet_exchange||0;mm.rr+=r.rr||0;mm.outflow_oos+=r.outflow_oos||0;mm.pdi+=r.pdi||0;mm.b2c+=r.b2c||0;mm.oos_end+=r.oos_end||0;mm.techs_auto+=r.techs_auto||0;mm.prod_hrs_auto+=r.prod_hrs_auto||0;
