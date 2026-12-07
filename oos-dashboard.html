@@ -942,14 +942,15 @@ body { overflow:auto!important; }
 #oostab-board .hb-bar select{padding:7px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:#fff;font-family:inherit}
 #oostab-board .hb-clock{margin-left:auto;text-align:right;font-size:12px;color:var(--muted)}
 #oostab-board .hb-clock b{display:block;font-size:24px;color:#1c1917;line-height:1.1}
-#oostab-board .hb-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-@media(max-width:900px){#oostab-board .hb-grid{grid-template-columns:1fr 1fr}}
+#oostab-board .hb-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+@media(max-width:1200px){#oostab-board .hb-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:800px){#oostab-board .hb-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){#oostab-board .hb-grid{grid-template-columns:1fr}}
 #oostab-board .hb-col{background:#fff;border:1px solid var(--border);border-radius:14px;min-height:260px;overflow:hidden}
 #oostab-board .hb-h{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--border)}
 #oostab-board .hb-h h3{margin:0;font-size:17px;font-weight:700}
 #oostab-board .hb-n{min-width:34px;height:34px;border-radius:17px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;padding:0 8px}
-#oostab-board .hb1 .hb-n{background:#dbeafe;color:#1d4ed8}#oostab-board .hb2 .hb-n{background:#fef3c7;color:#a16207}#oostab-board .hb3 .hb-n{background:#ede9fe;color:#6d28d9}#oostab-board .hb4 .hb-n{background:#dcfce7;color:#15803d}
+#oostab-board .hb1 .hb-n{background:#dbeafe;color:#1d4ed8}#oostab-board .hb2 .hb-n{background:#ffedd5;color:#c2410c}#oostab-board .hb3 .hb-n{background:#fce7f3;color:#be185d}#oostab-board .hb4 .hb-n{background:#fef3c7;color:#a16207}#oostab-board .hb5 .hb-n{background:#ede9fe;color:#6d28d9}#oostab-board .hb6 .hb-n{background:#dcfce7;color:#15803d}
 #oostab-board .hb-cards{padding:12px;display:flex;flex-direction:column;gap:9px}
 #oostab-board .hb-none{text-align:center;color:var(--muted);padding:28px 0}
 #oostab-board .hb-cd{border:1px solid var(--border);border-radius:12px;padding:10px 12px}
@@ -968,10 +969,12 @@ body { overflow:auto!important; }
     <div class="hb-clock"><b id="hb-clk">--</b><span id="hb-upd">Loading…</span></div>
   </div>
   <div class="hb-grid">
-    <div class="hb-col hb1"><div class="hb-h"><h3>Bike check</h3><div class="hb-n" id="hb-n1">0</div></div><div class="hb-cards" id="hb-b1"></div></div>
-    <div class="hb-col hb2"><div class="hb-h"><h3>Repair</h3><div class="hb-n" id="hb-n2">0</div></div><div class="hb-cards" id="hb-b2"></div></div>
-    <div class="hb-col hb3"><div class="hb-h"><h3>Quality check</h3><div class="hb-n" id="hb-n3">0</div></div><div class="hb-cards" id="hb-b3"></div></div>
-    <div class="hb-col hb4"><div class="hb-h"><h3>Ready for pick up</h3><div class="hb-n" id="hb-n4">0</div></div><div class="hb-cards" id="hb-b4"></div></div>
+    <div class="hb-col hb1"><div class="hb-h"><h3>Inspection</h3><div class="hb-n" id="hb-n1">0</div></div><div class="hb-cards" id="hb-b1"></div></div>
+    <div class="hb-col hb2"><div class="hb-h"><h3>HO Approval</h3><div class="hb-n" id="hb-n2">0</div></div><div class="hb-cards" id="hb-b2"></div></div>
+    <div class="hb-col hb3"><div class="hb-h"><h3>Issue parts</h3><div class="hb-n" id="hb-n3">0</div></div><div class="hb-cards" id="hb-b3"></div></div>
+    <div class="hb-col hb4"><div class="hb-h"><h3>Repair</h3><div class="hb-n" id="hb-n4">0</div></div><div class="hb-cards" id="hb-b4"></div></div>
+    <div class="hb-col hb5"><div class="hb-h"><h3>Quality check</h3><div class="hb-n" id="hb-n5">0</div></div><div class="hb-cards" id="hb-b5"></div></div>
+    <div class="hb-col hb6"><div class="hb-h"><h3>Ready for pick up</h3><div class="hb-n" id="hb-n6">0</div></div><div class="hb-cards" id="hb-b6"></div></div>
   </div>
   <div style="font-size:12px;color:var(--muted);margin-top:10px">Running-repair bikes on the in-house DMS only. Minutes = time in the current stage. Refreshes every 30 seconds.</div>
 </div>
@@ -1110,10 +1113,12 @@ let HB_ROWS=[], HB_LOADED=0, HB_TIMER=null;
 function hbEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function hbStage(st){
   st=String(st||'').toLowerCase();
-  if(st==='repair') return 2;
-  if(st==='fiqc') return 3;
-  if(/ready|pick|rfd|closed/.test(st)) return 4;
-  return 1;   // inspection, ho_approval, pending, anything new
+  if(st==='ho_approval' || /approval/.test(st)) return 2;
+  if(/issue|parts?/.test(st)) return 3;
+  if(st==='repair') return 4;
+  if(st==='fiqc') return 5;
+  if(/ready|pick|rfd|closed/.test(st)) return 6;
+  return 1;   // inspection, pending, anything new
 }
 function hbAgo(m){ if(m<60) return m+' min'; if(m<1440) return Math.floor(m/60)+'h '+(m%60)+'m'; return Math.floor(m/1440)+'d '+Math.floor((m%1440)/60)+'h'; }
 async function hbLoad(){
@@ -1146,15 +1151,15 @@ function hbRender(){
   var city=document.getElementById('hb-city').value, hub=document.getElementById('hb-hub').value;
   var list=HB_ROWS.filter(function(r){return (!city||r.city===city)&&(!hub||r.hub===hub);});
   document.getElementById('hb-ttl').textContent=hub||city||'All hubs';
-  var cols={1:[],2:[],3:[],4:[]};
+  var cols={1:[],2:[],3:[],4:[],5:[],6:[]};
   list.forEach(function(r){ cols[hbStage(r.status)].push(r); });
-  [1,2,3,4].forEach(function(k){
+  [1,2,3,4,5,6].forEach(function(k){
     var a=cols[k].sort(function(x,y){return y.mins-x.mins;});
     document.getElementById('hb-n'+k).textContent=a.length;
     document.getElementById('hb-b'+k).innerHTML=a.length?a.map(function(r){
       return '<div class="hb-cd"><div class="hb-reg">'+hbEsc(r.reg)+'</div>'+
         '<div class="hb-row"><span>'+(r.rider?'Rider: '+hbEsc(r.rider):'&nbsp;')+'</span><span class="hb-age'+(r.mins>=120?' late':'')+'">'+hbAgo(r.mins)+'</span></div>'+
-        '<div class="hb-chips">'+(r.tech?'<span class="hb-chip t">'+hbEsc(r.tech)+'</span>':'')+(r.with_ho?'<span class="hb-chip h">With HO</span>':'')+(!hub?'<span class="hb-chip">'+hbEsc(r.hub)+'</span>':'')+'</div></div>';
+        '<div class="hb-chips">'+(r.tech?'<span class="hb-chip t">'+hbEsc(r.tech)+'</span>':'')+(!hub?'<span class="hb-chip">'+hbEsc(r.hub)+'</span>':'')+'</div></div>';
     }).join(''):'<div class="hb-none">None</div>';
   });
   document.getElementById('hb-clk').textContent=new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toLowerCase();
