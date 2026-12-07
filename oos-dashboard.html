@@ -993,6 +993,7 @@ body { overflow:auto!important; }
     <select id="hb-city" onchange="hbOnCity()"><option value="">All cities</option></select>
     <select id="hb-hub" onchange="hbRender()"><option value="">All hubs</option></select>
     <select id="hb-type" onchange="hbTypeChanged()"><option value="Running Repair">Running Repair</option><option value="">All types</option><option value="Rider Submission">Rider Submission</option><option value="Recovery">Recovery</option><option value="Bike Exchange">Bike Exchange</option><option value="Manual JC">Manual JC</option></select>
+    <input type="search" id="hb-q" placeholder="Search bike / technician" oninput="hbRender()" autocomplete="off" style="padding:7px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;min-width:190px">
     
     <div class="hb-clock"><b id="hb-clk">--</b><span id="hb-upd">Loading…</span></div>
   </div>
@@ -1196,6 +1197,7 @@ function hbRenderTechs(city,hub){
   var techs=HB_TECHS.slice();
   HB_TBIKES.forEach(function(r){ if(r.tech && !known[r.hub+'|'+r.tech]){ known[r.hub+'|'+r.tech]=1; techs.push({city:r.city,hub:r.hub,tech:r.tech,done:0,avg:null,last_mins:null,busy:0,first_mins:null,list:[]}); } });
   var waiting=HB_TBIKES.filter(function(r){return (!city||r.city===city)&&(!hub||r.hub===hub)&&hbStage(r.status,r.tech)===0;}).length;
+  var q=document.getElementById('hb-q').value.trim().toLowerCase();
   var list=techs.filter(function(t){return (!city||t.city===city)&&(!hub||t.hub===hub);}).map(function(t){
     var a=(act[t.hub+'|'+t.tech]||[]).sort(function(x,y){return y.r.mins-x.r.mins;});
     var onBike=a.filter(function(x){return !x.r.with_ho;}), withHo=a.filter(function(x){return x.r.with_ho;});
@@ -1205,7 +1207,7 @@ function hbRenderTechs(city,hub){
     var win=Math.max(t.first_mins||0, onBike.length?Math.max.apply(null,onBike.map(function(x){return x.r.mins;})):0);
     var util=win>0?Math.min(100,Math.round((t.busy+open)/win*100)):null;
     return {t:t,a:a,st:st,util:util};
-  });
+  }).filter(function(o){ return !q||o.t.tech.toLowerCase().indexOf(q)>=0||o.a.some(function(x){return String(x.r.reg||'').toLowerCase().indexOf(q)>=0;}); });
   // hub average minutes per job card and rank by closed today (within hub)
   var hubAgg={}, byHub={};
   list.forEach(function(o){ var h=o.t.hub; (byHub[h]=byHub[h]||[]).push(o); var g=hubAgg[h]=hubAgg[h]||{n:0,m:0}; if(o.t.avg!=null&&o.t.done>0){ g.n+=o.t.done; g.m+=o.t.avg*o.t.done; } });
@@ -1246,8 +1248,8 @@ function hbRenderTechs(city,hub){
 }
 function hbRender(){
   var city=document.getElementById('hb-city').value, hub=document.getElementById('hb-hub').value;
-  var ty=document.getElementById('hb-type').value;
-  var list=HB_ROWS.filter(function(r){return (!city||r.city===city)&&(!hub||r.hub===hub)&&(!ty||r.typ===ty);});
+  var ty=document.getElementById('hb-type').value, q=document.getElementById('hb-q').value.trim().toLowerCase();
+  var list=HB_ROWS.filter(function(r){return (!city||r.city===city)&&(!hub||r.hub===hub)&&(!ty||r.typ===ty)&&(!q||String(r.reg||'').toLowerCase().indexOf(q)>=0||String(r.tech||'').toLowerCase().indexOf(q)>=0||String(r.rider||'').toLowerCase().indexOf(q)>=0);});
   document.getElementById('hb-ttl').textContent=hub||city||'All hubs';
   var tv=document.getElementById('hb-view').value==='techs';
   document.getElementById('hb-grid').style.display=tv?'none':'';
