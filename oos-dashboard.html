@@ -1109,7 +1109,7 @@ function oosTab(t){
 }
 
 /* ===== Hub Board tab: in-house DMS running-repair bikes by stage ===== */
-let HB_ROWS=[], HB_LOADED=0, HB_TIMER=null;
+let HB_ROWS=[], HB_HUBS=[], HB_LOADED=0, HB_TIMER=null;
 function hbEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function hbStage(st){
   st=String(st||'').toLowerCase();
@@ -1126,14 +1126,14 @@ async function hbLoad(){
     var tok=(window.authGetValidToken?await window.authGetValidToken():null)||ANON;
     var r=await fetch(SB+'/rest/v1/rpc/get_hub_board',{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:'{}'});
     if(!r.ok) throw new Error('HTTP '+r.status);
-    HB_ROWS=await r.json(); HB_LOADED=Date.now();
+    var d=await r.json(); HB_ROWS=Array.isArray(d)?d:(d.rows||[]); HB_HUBS=(d&&d.hubs)||[]; HB_LOADED=Date.now();
     hbFillCities(); hbRender();
   }catch(e){ document.getElementById('hb-upd').textContent='Could not load ('+e.message+')'; }
 }
 function hbStart(){ hbLoad(); if(!HB_TIMER) HB_TIMER=setInterval(hbLoad,30000); }
 function hbStop(){ if(HB_TIMER){ clearInterval(HB_TIMER); HB_TIMER=null; } }
 function hbFillCities(){
-  var cs=[...new Set(HB_ROWS.map(function(r){return r.city;}).filter(Boolean))].sort();
+  var cs=[...new Set(HB_HUBS.concat(HB_ROWS).map(function(r){return r.city;}).filter(Boolean))].sort();
   var el=document.getElementById('hb-city'), cur=el.value;
   el.innerHTML='<option value="">All cities</option>'+cs.map(function(c){return '<option>'+hbEsc(c)+'</option>';}).join('');
   el.value=cs.indexOf(cur)>=0?cur:'';
@@ -1141,7 +1141,7 @@ function hbFillCities(){
 }
 function hbFillHubs(){
   var city=document.getElementById('hb-city').value;
-  var hs=[...new Set(HB_ROWS.filter(function(r){return !city||r.city===city;}).map(function(r){return r.hub;}).filter(Boolean))].sort();
+  var hs=[...new Set(HB_HUBS.concat(HB_ROWS).filter(function(r){return !city||r.city===city;}).map(function(r){return r.hub;}).filter(Boolean))].sort();
   var el=document.getElementById('hb-hub'), cur=el.value;
   el.innerHTML='<option value="">All hubs</option>'+hs.map(function(h){return '<option>'+hbEsc(h)+'</option>';}).join('');
   el.value=hs.indexOf(cur)>=0?cur:'';
