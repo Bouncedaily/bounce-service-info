@@ -229,7 +229,7 @@
 
       <h3 style="margin-top:8px;">Refurb Part → OEM Benchmark Mapping</h3>
       <table>
-        <thead><tr><th>Refurb Item</th><th>OEM Benchmark Item</th><th class="num">OEM A-Cat Price (₹)</th><th>Notes</th><th title="A = Wear &amp; Tear · P = Paid (rider payable) · F = Free · W = Warranty">Categories counted</th></tr></thead>
+        <thead><tr><th>Refurb Item</th><th>OEM Benchmark Item</th><th class="num">OEM A-Cat Price (₹)</th><th>Notes</th><th title="A = Wear &amp; Tear · P = Paid (rider payable) · F = Free · W = Warranty">Categories counted</th><th></th></tr></thead>
         <tbody id="mappingBody"></tbody>
       </table>
       <div class="admin-form" style="margin-top:10px;align-items:center;">
@@ -940,8 +940,8 @@ function partCell(key) {
 }
 function renderMappingTable() {
   const body = document.getElementById('mappingBody'); if (!body) return;
-  const rows = mapping.map(m => '<tr><td>' + m.refurb_item_name + '</td><td>' + (m.oem_item_name || '') + '</td><td class="num">' + fmtInr(m.oem_a_price) + '</td><td>' + (m.notes || '') + '</td><td>' + partCell(m.refurb_item_name) + '</td></tr>');
-  Object.keys(FORK_LABELS).forEach(t => rows.push('<tr><td>' + FORK_LABELS[t] + '</td><td>Front Fork Sub assembly-MW - DRUM (shared price)</td><td class="num">' + fmtInr(FORK_ASSEMBLY_BENCHMARK) + '</td><td>Legs / T-Steam replaced instead of the full assembly</td><td>' + partCell(FORK_LABELS[t]) + '</td></tr>'));
+  const rows = mapping.map(m => '<tr><td>' + m.refurb_item_name + '</td><td>' + (m.oem_item_name || '') + '</td><td class="num">' + fmtInr(m.oem_a_price) + '</td><td>' + (m.notes || '') + '</td><td>' + partCell(m.refurb_item_name) + '</td><td><button class="btn secondary" style="padding:3px 9px;font-size:12px;color:#dc2626" title="Delete this mapping" data-del="' + String(m.refurb_item_name).replace(/&/g,'&amp;').replace(/"/g,'&quot;') + '" onclick="deleteMapping(this.getAttribute(\'data-del\'))">Delete</button></td></tr>');
+  Object.keys(FORK_LABELS).forEach(t => rows.push('<tr><td>' + FORK_LABELS[t] + '</td><td>Front Fork Sub assembly-MW - DRUM (shared price)</td><td class="num">' + fmtInr(FORK_ASSEMBLY_BENCHMARK) + '</td><td>Legs / T-Steam replaced instead of the full assembly</td><td>' + partCell(FORK_LABELS[t]) + '</td><td></td></tr>'));
   body.innerHTML = rows.join('');
 }
 function updatePartUi() {
@@ -1000,6 +1000,18 @@ async function saveManual() {
   const msg = document.getElementById('saveMsg');
   msg.style.display = 'inline'; setTimeout(() => msg.style.display = 'none', 2000);
   render();
+}
+
+async function deleteMapping(name) {
+  if (!confirm('Delete the mapping for "' + name + '"?\n\nThis removes it from the savings numbers and from the Part-Level Refurbishment % table. Job card data is not touched.')) return;
+  try {
+    const r = await fetch(INFO_URL + '/rest/v1/rpc/delete_refurb_mapping', { method: 'POST', headers: { apikey: INFO_KEY, Authorization: 'Bearer ' + sessionToken(), 'Content-Type': 'application/json' }, body: JSON.stringify({ p_item: name }) });
+    if (!r.ok) { const t = await r.text(); alert((r.status === 401 || r.status === 403 || /only an admin/.test(t)) ? 'Only an admin can delete a mapping' : 'Could not delete, try again'); return; }
+  } catch (e) { alert('Could not delete, try again'); return; }
+  mapping = mapping.filter(m => m.refurb_item_name !== name);
+  delete partCats[name]; delete pendingParts[name];
+  window._refurbPctLoaded = false; window._savingsPctLoaded = false;
+  await init();
 }
 
 async function addMapping() {
