@@ -67,6 +67,7 @@ tbody tr:hover td{background:#eef4ff}tr.row{cursor:pointer}
   <div class="f"><label>To</label><input type="date" id="to" onchange="customRange()"></div>
   <div class="f"><label>City</label><select id="city" onchange="cityChanged()"><option value="">All cities</option></select></div>
   <div class="f"><label>Hub</label><select id="hub" onchange="load()"><option value="">All hubs</option></select></div>
+  <div class="f"><label>Submission type</label><select id="typ" onchange="load()"><option value="">All types</option><option>Intrip</option><option>Submission</option><option>Manual</option></select></div>
   <div class="f"><label>Min job cards</label><input type="number" id="minjc" value="10" min="0" style="width:80px" onchange="render()"></div>
   <div class="f"><label>Search technician</label><input id="q" placeholder="Name…" oninput="render()" style="width:160px"></div>
   <div class="f"><label>&nbsp;</label><button onclick="csv()"><i class="ti ti-download"></i> CSV</button></div>
@@ -121,17 +122,17 @@ function fillHubs(){const c=$('city').value,hv=$('hub').value;const hs=HUBS.filt
 async function load(){
   const s=$('from').value,e=$('to').value;if(!s||!e)return;const n=++LOADN;
   $('tb').innerHTML='<tr><td colspan="16" class="empty">Loading…</td></tr>';
-  const args={p_start:s,p_end:e,p_city:$('city').value||null,p_hub:$('hub').value||null};
+  const args={p_start:s,p_end:e,p_city:$('city').value||null,p_hub:$('hub').value||null,p_type:$('typ').value||null};
   try{
     const [sc,ov]=await Promise.all([rpc('get_technician_scorecard',args),rpc('get_tech_overview',args)]);
     if(n!==LOADN)return;RAW=sc;OV=ov;
   }catch(err){$('tb').innerHTML='<tr><td colspan="16" class="empty">Could not load: '+esc(err.message)+'</td></tr>';return}
   PER={s,e};
   if(!HUBS.length){ // first load: remember the full hub list for the filters
-    try{const all=await rpc('get_technician_scorecard',{p_start:addDays(s,-60),p_end:e,p_city:null,p_hub:null});HUBS=all.hubs}catch(x){HUBS=RAW.hubs}
+    try{const all=await rpc('get_technician_scorecard',{p_start:addDays(s,-60),p_end:e,p_city:null,p_hub:null,p_type:null});HUBS=all.hubs}catch(x){HUBS=RAW.hubs}
     const cities=[...new Set(HUBS.map(h=>h.city))].sort();$('city').innerHTML='<option value="">All cities</option>'+cities.map(c=>`<option>${esc(c)}</option>`).join('');fillHubs();
   }
-  $('sub').textContent=`${s} to ${e} · lifecycle feed from ${RAW.feed_from||'–'} · refreshed ${RAW.feed_synced||'–'} IST`;
+  $('sub').textContent=`${s} to ${e} ·${$('typ').value?' '+$('typ').value+' only ·':''} lifecycle feed from ${RAW.feed_from||'–'} · refreshed ${RAW.feed_synced||'–'} IST`;
   render();
 }
 function rows(){
@@ -266,7 +267,7 @@ async function drill(t,h){
   $('modal').style.display='flex';$('mt').textContent=t+' · '+h+' · '+PER.s+' to '+PER.e;
   $('mb').innerHTML='<div class="empty">Loading…</div>';
   try{
-    const L=await rpc('get_technician_jcs',{p_tech:t,p_hub:h,p_start:PER.s,p_end:PER.e});
+    const L=await rpc('get_technician_jcs',{p_tech:t,p_hub:h,p_start:PER.s,p_end:PER.e,p_type:$('typ').value||null});
     if(!L.length){$('mb').innerHTML='<div class="empty">No job cards.</div>';return}
     $('mb').innerHTML='<table><thead><tr><th class="l">Bike</th><th class="l">Type</th><th>Created</th><th>Closed</th><th>Total</th><th>Assign</th><th>Inspect</th><th>Repair</th><th>FIQC</th><th>HO sent back</th><th>FIQC fails</th><th>Cost</th><th>Comeback ≤7d</th></tr></thead><tbody>'+L.map(x=>`<tr>
       <td class="l"><b>${esc(x.reg)}</b></td><td class="l">${esc(x.typ)}</td><td>${esc(x.opened)}</td><td>${esc(x.closed)}</td>
