@@ -68,7 +68,6 @@ tbody tr:hover td{background:#eef4ff}tr.row{cursor:pointer}
   <div class="f"><label>City</label><select id="city" onchange="cityChanged()"><option value="">All cities</option></select></div>
   <div class="f"><label>Hub</label><select id="hub" onchange="load()"><option value="">All hubs</option></select></div>
   <div class="f"><label>Submission type</label><select id="typ" onchange="load()"><option value="">All types</option><option>Intrip</option><option>Submission</option><option>Manual</option></select></div>
-  <div class="f"><label>Min job cards</label><input type="number" id="minjc" value="10" min="0" style="width:80px" onchange="render()"></div>
   <div class="f"><label>Search technician</label><input id="q" placeholder="Name…" oninput="render()" style="width:160px"></div>
   <div class="f"><label>&nbsp;</label><button onclick="csv()"><i class="ti ti-download"></i> CSV</button></div>
 </div>
@@ -136,8 +135,8 @@ async function load(){
   render();
 }
 function rows(){
-  const q=$('q').value.trim().toLowerCase(),mn=+$('minjc').value||0;
-  return RAW.rows.filter(r=>(!q||r.tech.toLowerCase().includes(q))&&r.jcs>=mn).map(r=>({...r,jpd:r.active_days?r.jcs/r.active_days:0,
+  const q=$('q').value.trim().toLowerCase();
+  return RAW.rows.filter(r=>(!q||r.tech.toLowerCase().includes(q))).map(r=>({...r,jpd:r.active_days?r.jcs/r.active_days:0,
     cbp:pct(r.comebacks,r.rr_matured),rejp:pct(r.ho_rej,r.ho_cycles),fpp:pct(r.first_pass,r.ho_jcs),sbp:pct(r.jcs_sentback,r.ho_jcs),fqf:r.fiqc_fails}));
 }
 function signals(R){
