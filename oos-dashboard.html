@@ -988,6 +988,7 @@ body { overflow:auto!important; }
     <span class="hb-ttl" id="hb-ttl">All hubs</span>
     <select id="hb-city" onchange="hbOnCity()"><option value="">All cities</option></select>
     <select id="hb-hub" onchange="hbRender()"><option value="">All hubs</option></select>
+    <select id="hb-type" onchange="hbTypeChanged()"><option value="Running Repair">Running Repair</option><option value="">All types</option><option value="Rider Submission">Rider Submission</option><option value="Recovery">Recovery</option><option value="Bike Exchange">Bike Exchange</option><option value="Manual JC">Manual JC</option></select>
     <select id="hb-view" onchange="hbRender()"><option value="bikes">Bikes</option><option value="techs">Technicians</option></select>
     <div class="hb-clock"><b id="hb-clk">--</b><span id="hb-upd">Loading…</span></div>
   </div>
@@ -1000,7 +1001,7 @@ body { overflow:auto!important; }
     <div class="hb-col hb6"><div class="hb-h"><h3>Ready for pickup / Closed</h3><div class="hb-n" id="hb-n6">0</div></div><div class="hb-cards" id="hb-b6"></div></div>
   </div>
   <div id="hb-tgrid" style="display:none"></div>
-  <div style="font-size:12px;color:var(--muted);margin-top:10px">Running-repair bikes on the in-house DMS only. Minutes = time in the current stage. Refreshes every 30 seconds.</div>
+  <div style="font-size:12px;color:var(--muted);margin-top:10px">In-house DMS bikes; use the submission type filter (default Running Repair). Non-running-repair bikes older than 48 hours in a stage are left out. Minutes = time in the current stage. Refreshes every 30 seconds.</div>
 </div>
 
   <div id="oostab-hoa" style="display:none">
@@ -1159,7 +1160,8 @@ async function hbLoad(){
     hbFillCities(); hbRender();
   }catch(e){ document.getElementById('hb-upd').textContent='Could not load ('+e.message+')'; }
 }
-function hbStart(){ hbLoad(); if(!HB_TIMER) HB_TIMER=setInterval(hbLoad,30000); }
+function hbStart(){ try{ var _t=localStorage.getItem('hb_type'); if(_t!==null){ document.getElementById('hb-type').value=_t; if(document.getElementById('hb-type').value!==_t) document.getElementById('hb-type').value='Running Repair'; } }catch(e){}
+  hbLoad(); if(!HB_TIMER) HB_TIMER=setInterval(hbLoad,30000); }
 function hbStop(){ if(HB_TIMER){ clearInterval(HB_TIMER); HB_TIMER=null; } }
 function hbFillCities(){
   var cs=[...new Set(HB_HUBS.concat(HB_ROWS).map(function(r){return r.city;}).filter(Boolean))].sort();
@@ -1179,6 +1181,7 @@ function hbOnCity(){ hbFillHubs(); hbRender(); }
 var HB_STN=['JC created','Inspection','HO Approval','Issue parts','Repair','Quality check','Ready'];
 var HB_OPEN={};
 function hbTyp(t){ return ({'Running Repair':'RR','Rider Submission':'Rider','Bike Exchange':'Exchange','Manual JC':'Manual','Recovery':'Recovery'})[t]||t||''; }
+function hbTypeChanged(){ try{ localStorage.setItem('hb_type', document.getElementById('hb-type').value); }catch(e){} hbRender(); }
 function hbTog(k){ HB_OPEN[k]=!HB_OPEN[k]; hbRender(); }
 function hbMinsTxt(m){ return m==null?'—':(m<60?m+'m':Math.floor(m/60)+'h '+(m%60)+'m'); }
 function hbRenderTechs(city,hub){
@@ -1238,7 +1241,8 @@ function hbRenderTechs(city,hub){
 }
 function hbRender(){
   var city=document.getElementById('hb-city').value, hub=document.getElementById('hb-hub').value;
-  var list=HB_ROWS.filter(function(r){return (!city||r.city===city)&&(!hub||r.hub===hub);});
+  var ty=document.getElementById('hb-type').value;
+  var list=HB_ROWS.filter(function(r){return (!city||r.city===city)&&(!hub||r.hub===hub)&&(!ty||r.typ===ty);});
   document.getElementById('hb-ttl').textContent=hub||city||'All hubs';
   var tv=document.getElementById('hb-view').value==='techs';
   document.getElementById('hb-grid').style.display=tv?'none':'';
@@ -1252,7 +1256,7 @@ function hbRender(){
     document.getElementById('hb-b'+k).innerHTML=a.length?a.map(function(r){
       return '<div class="hb-cd"><div class="hb-reg">'+hbEsc(r.reg)+'</div>'+
         '<div class="hb-row"><span>'+(r.rider?'Rider: '+hbEsc(r.rider):'&nbsp;')+'</span>'+(k===6?(r.tat!=null?'<span class="hb-age" title="Job card open to close">TAT '+hbAgo(r.tat)+'</span>':''):'<span class="hb-age'+(r.mins>=120?' late':'')+'">'+hbAgo(r.mins)+'</span>')+'</div>'+
-        '<div class="hb-chips">'+(r.tech?'<span class="hb-chip t">'+hbEsc(r.tech)+'</span>':'')+(!hub?'<span class="hb-chip">'+hbEsc(r.hub)+'</span>':'')+'</div></div>';
+        '<div class="hb-chips">'+(r.tech?'<span class="hb-chip t">'+hbEsc(r.tech)+'</span>':'')+(!hub?'<span class="hb-chip">'+hbEsc(r.hub)+'</span>':'')+(!ty&&r.typ?'<span class="hb-chip" style="background:#fef3c7;color:#92400e">'+hbEsc(hbTyp(r.typ))+'</span>':'')+'</div></div>';
     }).join(''):'<div class="hb-none">None</div>';
   });
   document.getElementById('hb-clk').textContent=new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toLowerCase();
