@@ -64,7 +64,7 @@ tr.row{cursor:pointer}
 
 <div class="card"><div class="hd"><span>Leaderboard <span id="cnt" style="font-weight:400;color:var(--muted)"></span></span><span style="font-weight:400;color:var(--muted);font-size:11px">Click a row to see that technician's job cards · click a header to sort</span></div>
 <div class="tw"><table><thead><tr id="th"></tr></thead><tbody id="tb"></tbody></table></div>
-<div class="note">Job cards = closed in the period (all submission types). Avg time = job card opened → closed (cards open &gt;24 h excluded from the average). Comeback % = Running Repair / Bike Exchange cards where the same bike came back with a new job card within 7 days, counted only for cards closed at least 7 days ago. HO rejection % = rejected ÷ (approved + rejected) approval cycles on the technician's job cards. First-pass % = job cards that went to HO and were never rejected. Green/red marks are against the filtered group average.</div></div>
+<div class="note">Job cards = closed in the period (all submission types). Avg time = job card opened → closed (cards open &gt;24 h excluded from the average). Comeback % = Running Repair / Bike Exchange cards where the same bike came back with a new job card within 7 days, counted only for cards closed at least 7 days ago. HO rejection % = rejected ÷ (approved + rejected) approval cycles on the technician's job cards. First-pass % = job cards that went to HO and were never rejected. Green/red marks are against the filtered group average. Repair (median), Assign wait, HO sent back % and FIQC fails come from the job card lifecycle feed, which covers in-house DMS hubs only, from 26 Nov 2026 (other hubs show –).</div></div>
 </div>
 
 <div id="modal" onclick="if(event.target===this)closeM()"><div class="box"><div class="hd"><span id="mt"></span><button class="x" onclick="closeM()">×</button></div><div class="tw" id="mb"></div></div></div>
@@ -72,7 +72,7 @@ tr.row{cursor:pointer}
 <script>
 const SB='https://fuslpeyhpmofzijrotkb.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ1c2xwZXlocG1vZnppanJvdGtiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg3NDg0NDgsImV4cCI6MjA5NDMyNDQ0OH0.IGtWV-bus0Tc1i3z7hWuFZEda06q8L31YyBgiOFujbs';
-let RAW=null, SORT={k:'jpd',dir:-1}, CH=null, PER={s:'',e:''};
+let LC={}, LCINFO=null, RAW=null, SORT={k:'jpd',dir:-1}, CH=null, PER={s:'',e:''};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
@@ -88,10 +88,11 @@ async function rpc(fn,body){
 function quick(n){const t=new Date(),f=new Date();f.setDate(t.getDate()-(n-1));$('from').value=iso(f);$('to').value=iso(t);load()}
 async function load(){
   const s=$('from').value,e=$('to').value;if(!s||!e)return;
-  $('tb').innerHTML='<tr><td colspan="12" class="empty">Loading…</td></tr>';
+  $('tb').innerHTML='<tr><td colspan="16" class="empty">Loading…</td></tr>';
   try{
-    RAW=await rpc('get_technician_scorecard',{p_start:s,p_end:e,p_city:null,p_hub:null});
-  }catch(err){$('tb').innerHTML='<tr><td colspan="12" class="empty">Could not load: '+esc(err.message)+'</td></tr>';return}
+    const [sc,lc]=await Promise.all([rpc('get_technician_scorecard',{p_start:s,p_end:e,p_city:null,p_hub:null}),rpc('get_technician_lifecycle',{p_start:s,p_end:e}).catch(()=>null)]);
+    RAW=sc; LC={}; if(lc&&lc.rows) lc.rows.forEach(r=>{LC[(r.tech+'|'+r.hub).toLowerCase()]=r}); LCINFO=lc;
+  }catch(err){$('tb').innerHTML='<tr><td colspan="16" class="empty">Could not load: '+esc(err.message)+'</td></tr>';return}
   PER={s,e};
   const cities=[...new Set(RAW.rows.map(r=>r.city).filter(Boolean))].sort();
   const cv=$('city').value;$('city').innerHTML='<option value="">All cities</option>'+cities.map(c=>`<option>${esc(c)}</option>`).join('');$('city').value=cities.includes(cv)?cv:'';
@@ -110,13 +111,15 @@ const COLS=[
  {k:'tech',l:'Technician',left:1},{k:'hub',l:'Hub',left:1},
  {k:'jcs',l:'Job cards'},{k:'jpd',l:'Per active day'},{k:'active_days',l:'Active days'},
  {k:'avg_tat_min',l:'Avg time'},{k:'med_tat_min',l:'Median time'},
- {k:'cbp',l:'Comeback % (7d)'},{k:'rejp',l:'HO rejection %'},{k:'fpp',l:'First-pass %'},{k:'mix',l:'Mix',nosort:1}
+ {k:'cbp',l:'Comeback % (7d)'},{k:'rejp',l:'HO rejection %'},{k:'fpp',l:'First-pass %'},
+ {k:'med_repair',l:'Repair (median)'},{k:'med_assign',l:'Assign wait'},{k:'sbp',l:'HO sent back %'},{k:'fqf',l:'FIQC fails'},{k:'mix',l:'Mix',nosort:1}
 ];
 function rows(){
   const c=$('city').value,h=$('hub').value,q=$('q').value.trim().toLowerCase(),mn=+$('minjc').value||0;
   return RAW.rows.filter(r=>(!c||r.city===c)&&(!h||r.hub===h)&&(!q||r.tech.toLowerCase().includes(q))&&r.jcs>=mn).map(r=>({...r,
     jpd:r.active_days?r.jcs/r.active_days:0,
-    cbp:pct(r.comebacks,r.rr_be_matured),rejp:pct(r.ho_rej,r.ho_cycles),fpp:pct(r.first_pass,r.ho_jcs)}));
+    cbp:pct(r.comebacks,r.rr_be_matured),rejp:pct(r.ho_rej,r.ho_cycles),fpp:pct(r.first_pass,r.ho_jcs),
+    ...(()=>{const l=LC[(r.tech+'|'+r.hub).toLowerCase()];return l?{lc:l,med_repair:l.med_repair,med_assign:l.med_assign,sbp:pct(l.jcs_sentback,l.jcs_to_ho),fqf:l.fiqc_fails}:{lc:null,med_repair:null,med_assign:null,sbp:null,fqf:null}})()}));
 }
 function render(){
   if(!RAW)return;
@@ -138,7 +141,7 @@ function render(){
   const s=SORT;
   R.sort((a,b)=>{const x=a[s.k],y=b[s.k];if(typeof x==='string'||typeof y==='string')return s.dir*String(x||'').localeCompare(String(y||''));return s.dir*((x==null?-1e9:x)-(y==null?-1e9:y))});
   $('cnt').textContent='('+R.length+')';
-  if(!R.length){$('tb').innerHTML='<tr><td colspan="12" class="empty">No technicians match the filters.</td></tr>';return}
+  if(!R.length){$('tb').innerHTML='<tr><td colspan="16" class="empty">No technicians match the filters.</td></tr>';return}
   const cl=(v,avg,lowGood)=>{if(v==null||avg==null)return '';const r=avg?v/avg:1;if(lowGood)return r>1.25?'lo':r<0.75?'hi':'';return r>1.25?'hi':r<0.75?'lo':''};
   $('tb').innerHTML=R.map((r,i)=>{
     const mix=[['RR',r.n_rr],['Exch',r.n_be],['Rider',r.n_rider],['Rec',r.n_rec],['Man',r.n_man]].filter(x=>x[1]>0).map(x=>x[0]+' '+x[1]).join(' · ');
@@ -149,6 +152,10 @@ function render(){
       <td class="${cl(r.cbp,AVG.cb,true)}">${fp(r.cbp)}<span class="sub">${r.comebacks}/${r.rr_be_matured}</span></td>
       <td class="${cl(r.rejp,AVG.rj,true)}">${fp(r.rejp)}<span class="sub">${r.ho_rej}/${r.ho_cycles}</span></td>
       <td class="${cl(r.fpp,AVG.fp,false)}">${fp(r.fpp)}<span class="sub">${r.first_pass}/${r.ho_jcs}</span></td>
+      <td title="${r.lc?'Median minutes in repair':''}">${r.lc?fmtMin(r.med_repair):'–'}</td>
+      <td title="${r.lc?'Median wait from job card created to assigned':''}">${r.lc?fmtMin(r.med_assign):'–'}</td>
+      <td>${r.lc&&r.sbp!=null?fp(r.sbp)+'<span class="sub">'+r.lc.jcs_sentback+'/'+r.lc.jcs_to_ho+'</span>':'–'}</td>
+      <td>${r.lc?r.fqf:'–'}</td>
       <td class="l" style="color:var(--muted);font-size:11.5px">${mix}</td></tr>`}).join('');
   window._R=R;
 }
@@ -170,8 +177,8 @@ async function drill(t,h){
 function closeM(){$('modal').style.display='none'}
 function csv(){
   if(!window._R||!window._R.length)return;
-  const h=['Technician','Hub','City','Job cards','Active days','Per active day','Avg time (min)','Median time (min)','RR/BE matured','Comebacks','Comeback %','HO cycles','HO rejected','HO rejection %','First-pass %','RR','Exchange','Rider','Recovery','Manual'];
-  const L=window._R.map(r=>[r.tech,r.hub,r.city,r.jcs,r.active_days,r.jpd.toFixed(2),r.avg_tat_min,r.med_tat_min,r.rr_be_matured,r.comebacks,r.cbp==null?'':r.cbp.toFixed(1),r.ho_cycles,r.ho_rej,r.rejp==null?'':r.rejp.toFixed(1),r.fpp==null?'':r.fpp.toFixed(1),r.n_rr,r.n_be,r.n_rider,r.n_rec,r.n_man]);
+  const h=['Technician','Hub','City','Job cards','Active days','Per active day','Avg time (min)','Median time (min)','RR/BE matured','Comebacks','Comeback %','HO cycles','HO rejected','HO rejection %','First-pass %','RR','Exchange','Rider','Recovery','Manual','Repair median (min)','Assign wait median (min)','HO sent back %','FIQC fails'];
+  const L=window._R.map(r=>[r.tech,r.hub,r.city,r.jcs,r.active_days,r.jpd.toFixed(2),r.avg_tat_min,r.med_tat_min,r.rr_be_matured,r.comebacks,r.cbp==null?'':r.cbp.toFixed(1),r.ho_cycles,r.ho_rej,r.rejp==null?'':r.rejp.toFixed(1),r.fpp==null?'':r.fpp.toFixed(1),r.n_rr,r.n_be,r.n_rider,r.n_rec,r.n_man,r.med_repair,r.med_assign,r.sbp==null?'':r.sbp.toFixed(1),r.fqf]);
   const t=[h,...L].map(a=>a.map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(',')).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='technician_scorecard_'+PER.s+'_'+PER.e+'.csv';a.click();
 }
