@@ -961,6 +961,9 @@ body { overflow:auto!important; }
 #oostab-board .hb-age.late{color:var(--red)}
 #oostab-board .hb-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
 #oostab-board .hb-chip{font-size:11px;font-weight:600;padding:2px 9px;border-radius:11px;background:#f5f5f4;color:#57534e}
+#oostab-board .hb-seg{display:inline-flex;border:1px solid var(--border);border-radius:9px;overflow:hidden;background:#fff}
+#oostab-board .hb-seg button{border:0;background:transparent;padding:7px 16px;font-size:13px;font-weight:600;font-family:inherit;color:#57534e;cursor:pointer}
+#oostab-board .hb-seg button.on{background:#1c1917;color:#fff}
 #oostab-board .hb-sum{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 #oostab-board .hb-sc{background:#fff;border:1px solid var(--border);border-radius:12px;padding:8px 16px;font-size:12px;color:var(--muted)}
 #oostab-board .hb-sc b{display:block;font-size:22px;color:#1c1917;line-height:1.1}
@@ -989,7 +992,7 @@ body { overflow:auto!important; }
     <select id="hb-city" onchange="hbOnCity()"><option value="">All cities</option></select>
     <select id="hb-hub" onchange="hbRender()"><option value="">All hubs</option></select>
     <select id="hb-type" onchange="hbTypeChanged()"><option value="Running Repair">Running Repair</option><option value="">All types</option><option value="Rider Submission">Rider Submission</option><option value="Recovery">Recovery</option><option value="Bike Exchange">Bike Exchange</option><option value="Manual JC">Manual JC</option></select>
-    <select id="hb-view" onchange="hbRender()"><option value="bikes">Bikes</option><option value="techs">Technicians</option></select>
+    <input type="hidden" id="hb-view" value="bikes"><div class="hb-seg"><button type="button" id="hb-vb" class="on" onclick="hbSetView('bikes')">Bikes</button><button type="button" id="hb-vt" onclick="hbSetView('techs')">Technicians</button></div>
     <div class="hb-clock"><b id="hb-clk">--</b><span id="hb-upd">Loading…</span></div>
   </div>
   <div class="hb-grid" id="hb-grid">
@@ -1160,7 +1163,7 @@ async function hbLoad(){
     hbFillCities(); hbRender();
   }catch(e){ document.getElementById('hb-upd').textContent='Could not load ('+e.message+')'; }
 }
-function hbStart(){ try{ var _t=localStorage.getItem('hb_type'); if(_t!==null){ document.getElementById('hb-type').value=_t; if(document.getElementById('hb-type').value!==_t) document.getElementById('hb-type').value='Running Repair'; } }catch(e){}
+function hbStart(){
   hbLoad(); if(!HB_TIMER) HB_TIMER=setInterval(hbLoad,30000); }
 function hbStop(){ if(HB_TIMER){ clearInterval(HB_TIMER); HB_TIMER=null; } }
 function hbFillCities(){
@@ -1181,7 +1184,8 @@ function hbOnCity(){ hbFillHubs(); hbRender(); }
 var HB_STN=['JC created','Inspection','HO Approval','Issue parts','Repair','Quality check','Ready'];
 var HB_OPEN={};
 function hbTyp(t){ return ({'Running Repair':'RR','Rider Submission':'Rider','Bike Exchange':'Exchange','Manual JC':'Manual','Recovery':'Recovery'})[t]||t||''; }
-function hbTypeChanged(){ try{ localStorage.setItem('hb_type', document.getElementById('hb-type').value); }catch(e){} hbRender(); }
+function hbSetView(v){ document.getElementById('hb-view').value=v; document.getElementById('hb-vb').classList.toggle('on',v==='bikes'); document.getElementById('hb-vt').classList.toggle('on',v==='techs'); hbRender(); }
+function hbTypeChanged(){ hbRender(); }
 function hbTog(k){ HB_OPEN[k]=!HB_OPEN[k]; hbRender(); }
 function hbMinsTxt(m){ return m==null?'—':(m<60?m+'m':Math.floor(m/60)+'h '+(m%60)+'m'); }
 function hbRenderTechs(city,hub){
