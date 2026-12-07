@@ -268,9 +268,9 @@ async function drill(t,h){
   try{
     const L=await rpc('get_technician_jcs',{p_tech:t,p_hub:h,p_start:PER.s,p_end:PER.e,p_type:$('typ').value||null});
     if(!L.length){$('mb').innerHTML='<div class="empty">No job cards.</div>';return}
-    $('mb').innerHTML='<table><thead><tr><th class="l">Bike</th><th class="l">Type</th><th>Created</th><th>Closed</th><th>Total</th><th>Assign</th><th>Inspect</th><th>Repair</th><th>FIQC</th><th>HO sent back</th><th>FIQC fails</th><th>Cost</th><th>Comeback ≤7d</th></tr></thead><tbody>'+L.map(x=>`<tr>
+    $('mb').innerHTML='<table><thead><tr><th class="l">Bike</th><th class="l">Type</th><th>Created</th><th>Closed</th><th>Total</th><th>Assign</th><th>Inspect</th><th>Repair</th><th title="Labour time billed on the job card, from the job card details">Labour hrs</th><th>FIQC</th><th>HO sent back</th><th>FIQC fails</th><th title="Total cost on the job card (warranty + wear and tear + non-warranty), from the lifecycle feed">Cost</th><th>Comeback ≤7d</th></tr></thead><tbody>'+L.map(x=>`<tr>
       <td class="l"><b>${esc(x.reg)}</b></td><td class="l">${esc(x.typ)}</td><td>${esc(x.opened)}</td><td>${esc(x.closed)}</td>
-      <td class="${x.tat_min>1440?'lo':''}">${fmtMin(x.tat_min)}</td><td>${fmtMin(x.assign_min)}</td><td>${fmtMin(x.inspect_min)}</td><td>${fmtMin(x.repair_min)}</td><td>${fmtMin(x.fiqc_min)}</td>
+      <td class="${x.tat_min>1440?'lo':''}">${fmtMin(x.tat_min)}</td><td>${fmtMin(x.assign_min)}</td><td>${fmtMin(x.inspect_min)}</td><td>${fmtMin(x.repair_min)}</td><td>${x.labour_hrs==null?'–':(+x.labour_hrs).toFixed(2)}</td><td>${fmtMin(x.fiqc_min)}</td>
       <td>${x.ho_rej?`<span class="pill y">${x.ho_rej}</span>`:'–'}</td><td>${x.fiqc_fails?`<span class="pill y">${x.fiqc_fails}</span>`:'–'}</td><td>${x.cost?'₹'+Math.round(x.cost).toLocaleString('en-IN'):'–'}</td>
       <td>${!x.is_rr?'<span class="sub">n/a</span>':!x.matured?'<span class="sub">too recent</span>':x.back7?'<span class="pill y">Yes</span>':'<span class="pill n">No</span>'}</td></tr>`).join('')+'</tbody></table>';
   }catch(e){$('mb').innerHTML='<div class="empty">Could not load: '+esc(e.message)+'</div>'}
