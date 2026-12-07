@@ -961,13 +961,21 @@ body { overflow:auto!important; }
 #oostab-board .hb-age.late{color:var(--red)}
 #oostab-board .hb-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
 #oostab-board .hb-chip{font-size:11px;font-weight:600;padding:2px 9px;border-radius:11px;background:#f5f5f4;color:#57534e}
-#oostab-board .hb-tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
-#oostab-board .hb-tc{background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px 14px}
-#oostab-board .hb-tc.idle{border-color:#fcd34d;background:#fffbeb}
-#oostab-board .hb-tn{font-size:17px;font-weight:700}
-#oostab-board .hb-ts{font-size:12px;font-weight:700;margin:3px 0 6px;color:#a16207}
-#oostab-board .hb-tc.busy .hb-ts{color:#15803d}
-#oostab-board .hb-tb{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0;border-top:1px dashed var(--border)}
+#oostab-board .hb-sum{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+#oostab-board .hb-sc{background:#fff;border:1px solid var(--border);border-radius:12px;padding:8px 16px;font-size:12px;color:var(--muted)}
+#oostab-board .hb-sc b{display:block;font-size:22px;color:#1c1917;line-height:1.1}
+#oostab-board .hb-tt{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--border);border-radius:12px;overflow:hidden;font-size:13px}
+#oostab-board .hb-tt th{background:#f8fafc;text-align:left;padding:9px 14px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);border-bottom:1px solid var(--border)}
+#oostab-board .hb-tt td{padding:9px 14px;border-bottom:1px solid #f1f5f9;vertical-align:top}
+#oostab-board .hb-tt tr:last-child td{border-bottom:0}
+#oostab-board .hb-tt .nm{font-weight:700;font-size:14px}
+#oostab-board .hb-tt .sub{font-size:11px;color:var(--muted);font-weight:400}
+#oostab-board .hb-st{display:inline-block;font-size:11px;font-weight:700;padding:2px 10px;border-radius:11px;white-space:nowrap}
+#oostab-board .hb-st.w{background:#dcfce7;color:#15803d}#oostab-board .hb-st.i{background:#fef3c7;color:#a16207}#oostab-board .hb-st.n{background:#f1f5f9;color:#64748b}
+#oostab-board .hb-bk{display:inline-block;margin:0 6px 4px 0;padding:3px 10px;border:1px solid var(--border);border-radius:9px;font-size:12px;white-space:nowrap}
+#oostab-board .hb-bk b{font-weight:800}
+#oostab-board .hb-bk.late{border-color:#fca5a5;background:#fef2f2}
+#oostab-board .hb-off{margin-top:10px;font-size:12px;color:var(--muted)}
 #oostab-board .hb-chip.t{background:#dcfce7;color:#15803d}#oostab-board .hb-chip.h{background:#dbeafe;color:#1d4ed8}
 </style>
   <div class="hb-bar">
@@ -986,7 +994,7 @@ body { overflow:auto!important; }
     <div class="hb-col hb5"><div class="hb-h"><h3>Quality check</h3><div class="hb-n" id="hb-n5">0</div></div><div class="hb-cards" id="hb-b5"></div></div>
     <div class="hb-col hb6"><div class="hb-h"><h3>Ready for pickup / Closed</h3><div class="hb-n" id="hb-n6">0</div></div><div class="hb-cards" id="hb-b6"></div></div>
   </div>
-  <div class="hb-tgrid" id="hb-tgrid" style="display:none"></div>
+  <div id="hb-tgrid" style="display:none"></div>
   <div style="font-size:12px;color:var(--muted);margin-top:10px">Running-repair bikes on the in-house DMS only. Minutes = time in the current stage. Refreshes every 30 seconds.</div>
 </div>
 
@@ -1167,16 +1175,30 @@ var HB_STN=['JC created','Inspection','HO Approval','Issue parts','Repair','Qual
 function hbRenderTechs(city,hub){
   var act={};
   HB_ROWS.forEach(function(r){ var k=hbStage(r.status,r.tech); if(r.tech && k>=1 && k<=5) (act[r.hub+'|'+r.tech]=act[r.hub+'|'+r.tech]||[]).push({r:r,k:k}); });
-  var list=HB_TECHS.filter(function(t){return (!city||t.city===city)&&(!hub||t.hub===hub);}).map(function(t){ return {t:t,a:act[t.hub+'|'+t.tech]||[]}; });
-  list.sort(function(x,y){ return (x.a.length?1:0)-(y.a.length?1:0) || x.t.hub.localeCompare(y.t.hub) || x.t.tech.localeCompare(y.t.tech); });
-  var idle=list.filter(function(o){return !o.a.length;}).length;
-  document.getElementById('hb-tgrid').innerHTML=list.length?list.map(function(o){
-    var t=o.t, a=o.a.sort(function(x,y){return y.r.mins-x.r.mins;});
-    return '<div class="hb-tc '+(a.length?'busy':'idle')+'"><div class="hb-tn">'+hbEsc(t.tech)+'</div>'+
-      '<div class="hb-ts">'+(a.length?a.length+' bike'+(a.length>1?'s':'')+' in progress':'Idle')+' · '+t.done+' closed today'+(!hub?' · '+hbEsc(t.hub):'')+'</div>'+
-      a.map(function(x){return '<div class="hb-tb"><span><b>'+hbEsc(x.r.reg)+'</b> · '+HB_STN[x.k]+'</span><span class="hb-age'+(x.r.mins>=120?' late':'')+'">'+hbAgo(x.r.mins)+'</span></div>';}).join('')+'</div>';
-  }).join(''):'<div class="hb-none">No technicians</div>';
-  document.getElementById('hb-ttl').textContent=(hub||city||'All hubs')+' · '+idle+' idle of '+list.length+' technicians';
+  var list=HB_TECHS.filter(function(t){return (!city||t.city===city)&&(!hub||t.hub===hub);}).map(function(t){
+    var a=(act[t.hub+'|'+t.tech]||[]).sort(function(x,y){return y.r.mins-x.r.mins;});
+    return {t:t,a:a,st:a.length?0:(t.done>0?1:2)};   // 0 working, 1 idle (worked today), 2 no activity today
+  });
+  list.sort(function(x,y){ return x.st-y.st || y.a.length-x.a.length || y.t.done-x.t.done || x.t.tech.localeCompare(y.t.tech); });
+  var shown=list.filter(function(o){return o.st<2;}), off=list.filter(function(o){return o.st===2;});
+  var nw=list.filter(function(o){return o.st===0;}).length, ni=list.filter(function(o){return o.st===1;}).length;
+  var bikes=list.reduce(function(n,o){return n+o.a.length;},0), done=list.reduce(function(n,o){return n+o.t.done;},0);
+  var late=list.reduce(function(n,o){return n+o.a.filter(function(x){return x.r.mins>=120;}).length;},0);
+  var sc=function(v,l){return '<div class="hb-sc"><b>'+v+'</b>'+l+'</div>';};
+  var h='<div class="hb-sum">'+sc(nw,'Working now')+sc(ni,'Idle (worked today)')+sc(bikes,'Bikes in progress')+sc(late,'Over 2 hours')+sc(done,'Closed today')+'</div>';
+  if(shown.length){
+    h+='<table class="hb-tt"><thead><tr><th>Technician</th><th>Status</th><th>Bikes in progress</th><th>Closed today</th></tr></thead><tbody>'+
+    shown.map(function(o){
+      var t=o.t;
+      return '<tr><td class="nm">'+hbEsc(t.tech)+(!hub?'<div class="sub">'+hbEsc(t.hub)+'</div>':'')+'</td>'+
+        '<td><span class="hb-st '+(o.st===0?'w">Working':'i">Idle')+'</span></td>'+
+        '<td>'+(o.a.length?o.a.map(function(x){return '<span class="hb-bk'+(x.r.mins>=120?' late':'')+'"><b>'+hbEsc(x.r.reg)+'</b> · '+HB_STN[x.k]+' · '+hbAgo(x.r.mins)+'</span>';}).join(''):'<span class="sub" style="color:var(--muted)">—</span>')+'</td>'+
+        '<td><b>'+t.done+'</b></td></tr>';
+    }).join('')+'</tbody></table>';
+  } else h+='<div class="hb-none">No technician activity today</div>';
+  if(off.length) h+='<div class="hb-off"><b>No activity today ('+off.length+'):</b> '+off.map(function(o){return hbEsc(o.t.tech)+(!hub?' ('+hbEsc(o.t.hub)+')':'');}).join(', ')+'</div>';
+  document.getElementById('hb-tgrid').innerHTML=h;
+  document.getElementById('hb-ttl').textContent=hub||city||'All hubs';
   document.getElementById('hb-clk').textContent=new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toLowerCase();
   if(HB_LOADED) document.getElementById('hb-upd').textContent='Updated '+new Date(HB_LOADED).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toLowerCase();
 }
