@@ -975,6 +975,12 @@ body { overflow:auto!important; }
 #oostab-board .hb-bk{display:inline-block;margin:0 6px 4px 0;padding:3px 10px;border:1px solid var(--border);border-radius:9px;font-size:12px;white-space:nowrap}
 #oostab-board .hb-bk b{font-weight:800}
 #oostab-board .hb-bk.late{border-color:#fca5a5;background:#fef2f2}
+#oostab-board .hb-alert{background:#fef3c7;border:1px solid #fcd34d;color:#92400e;font-weight:600;border-radius:12px;padding:10px 16px;margin-bottom:12px}
+#oostab-board .hb-alert.w{background:#f1f5f9;border-color:var(--border);color:#475569}
+#oostab-board .hb-rk{font-size:11px;font-weight:700;color:#64748b;background:#f1f5f9;border-radius:8px;padding:1px 6px;margin-right:4px}
+#oostab-board .hb-trow:hover{background:#fafaf9}
+#oostab-board .hb-st.h{background:#ffedd5;color:#c2410c}
+#oostab-board .hb-tt .sub{color:var(--muted)}
 #oostab-board .hb-off{margin-top:10px;font-size:12px;color:var(--muted)}
 #oostab-board .hb-chip.t{background:#dcfce7;color:#15803d}#oostab-board .hb-chip.h{background:#dbeafe;color:#1d4ed8}
 </style>
@@ -1172,31 +1178,54 @@ function hbFillHubs(){
 }
 function hbOnCity(){ hbFillHubs(); hbRender(); }
 var HB_STN=['JC created','Inspection','HO Approval','Issue parts','Repair','Quality check','Ready'];
+var HB_OPEN={};
+function hbTog(k){ HB_OPEN[k]=!HB_OPEN[k]; hbRender(); }
+function hbMinsTxt(m){ return m==null?'—':(m<60?m+'m':Math.floor(m/60)+'h '+(m%60)+'m'); }
 function hbRenderTechs(city,hub){
   var act={};
   HB_ROWS.forEach(function(r){ var k=hbStage(r.status,r.tech); if(r.tech && k>=1 && k<=5) (act[r.hub+'|'+r.tech]=act[r.hub+'|'+r.tech]||[]).push({r:r,k:k}); });
+  var waiting=HB_ROWS.filter(function(r){return (!city||r.city===city)&&(!hub||r.hub===hub)&&hbStage(r.status,r.tech)===0;}).length;
   var list=HB_TECHS.filter(function(t){return (!city||t.city===city)&&(!hub||t.hub===hub);}).map(function(t){
     var a=(act[t.hub+'|'+t.tech]||[]).sort(function(x,y){return y.r.mins-x.r.mins;});
-    return {t:t,a:a,st:a.length?0:(t.done>0?1:2)};   // 0 working, 1 idle (worked today), 2 no activity today
+    var onBike=a.filter(function(x){return !x.r.with_ho;}), withHo=a.filter(function(x){return x.r.with_ho;});
+    var st;   // 0 working, 1 waiting on HO only, 2 idle (recent), 3 off shift / no activity
+    if(onBike.length) st=0; else if(withHo.length) st=1; else if(t.done>0 && t.last_mins!=null && t.last_mins<180) st=2; else st=3;
+    var open=onBike.reduce(function(n,x){return n+x.r.mins;},0);
+    var win=Math.max(t.first_mins||0, onBike.length?Math.max.apply(null,onBike.map(function(x){return x.r.mins;})):0);
+    var util=win>0?Math.min(100,Math.round((t.busy+open)/win*100)):null;
+    return {t:t,a:a,st:st,util:util};
   });
-  list.sort(function(x,y){ return x.st-y.st || y.a.length-x.a.length || y.t.done-x.t.done || x.t.tech.localeCompare(y.t.tech); });
-  var shown=list.filter(function(o){return o.st<2;}), off=list.filter(function(o){return o.st===2;});
-  var nw=list.filter(function(o){return o.st===0;}).length, ni=list.filter(function(o){return o.st===1;}).length;
+  // hub average minutes per job card and rank by closed today (within hub)
+  var hubAgg={}, byHub={};
+  list.forEach(function(o){ var h=o.t.hub; (byHub[h]=byHub[h]||[]).push(o); var g=hubAgg[h]=hubAgg[h]||{n:0,m:0}; if(o.t.avg!=null&&o.t.done>0){ g.n+=o.t.done; g.m+=o.t.avg*o.t.done; } });
+  Object.keys(byHub).forEach(function(h){ byHub[h].filter(function(o){return o.t.done>0;}).sort(function(x,y){return y.t.done-x.t.done || (x.t.avg||1e9)-(y.t.avg||1e9);}).forEach(function(o,i){o.rank=i+1;}); });
+  list.sort(function(x,y){ return x.st-y.st || y.t.done-x.t.done || x.t.tech.localeCompare(y.t.tech); });
+  var shown=list.filter(function(o){return o.st<3;}), off=list.filter(function(o){return o.st===3;});
+  var cnt=function(k){return list.filter(function(o){return o.st===k;}).length;};
   var bikes=list.reduce(function(n,o){return n+o.a.length;},0), done=list.reduce(function(n,o){return n+o.t.done;},0);
   var late=list.reduce(function(n,o){return n+o.a.filter(function(x){return x.r.mins>=120;}).length;},0);
   var sc=function(v,l){return '<div class="hb-sc"><b>'+v+'</b>'+l+'</div>';};
-  var h='<div class="hb-sum">'+sc(nw,'Working now')+sc(ni,'Idle (worked today)')+sc(bikes,'Bikes in progress')+sc(late,'Over 2 hours')+sc(done,'Closed today')+'</div>';
+  var h='';
+  var nIdle=cnt(2);
+  if(waiting>0 && nIdle>0) h+='<div class="hb-alert">'+waiting+' bike'+(waiting>1?'s are':' is')+' waiting for a technician and '+nIdle+' technician'+(nIdle>1?'s are':' is')+' idle — assign now.</div>';
+  else if(waiting>0) h+='<div class="hb-alert w">'+waiting+' bike'+(waiting>1?'s are':' is')+' waiting for a technician (none idle).</div>';
+  h+='<div class="hb-sum">'+sc(cnt(0),'Working')+sc(cnt(1),'Waiting on HO')+sc(nIdle,'Idle')+sc(waiting,'Waiting for technician')+sc(bikes,'Bikes in progress')+sc(late,'Over 2 hours')+sc(done,'Closed today')+'</div>';
   if(shown.length){
-    h+='<table class="hb-tt"><thead><tr><th>Technician</th><th>Status</th><th>Bikes in progress</th><th>Closed today</th></tr></thead><tbody>'+
+    h+='<table class="hb-tt"><thead><tr><th>Technician</th><th>Status</th><th>Bikes in progress</th><th>Closed today</th><th>Avg / job card</th><th>Bike time</th></tr></thead><tbody>'+
     shown.map(function(o){
-      var t=o.t;
-      return '<tr><td class="nm">'+hbEsc(t.tech)+(!hub?'<div class="sub">'+hbEsc(t.hub)+'</div>':'')+'</td>'+
-        '<td><span class="hb-st '+(o.st===0?'w">Working':'i">Idle')+'</span></td>'+
-        '<td>'+(o.a.length?o.a.map(function(x){return '<span class="hb-bk'+(x.r.mins>=120?' late':'')+'"><b>'+hbEsc(x.r.reg)+'</b> · '+HB_STN[x.k]+' · '+hbAgo(x.r.mins)+'</span>';}).join(''):'<span class="sub" style="color:var(--muted)">—</span>')+'</td>'+
-        '<td><b>'+t.done+'</b></td></tr>';
-    }).join('')+'</tbody></table>';
+      var t=o.t, k=(t.hub+'|'+t.tech).replace(/['"\\<>&]/g,''), open=!!HB_OPEN[k], ha=hubAgg[t.hub], hav=ha&&ha.n?ha.m/ha.n:null, d='';
+      if(t.avg!=null&&hav){ var df=Math.round((t.avg-hav)/hav*100); d=Math.abs(df)>=15?' <span style="color:'+(df>0?'var(--red)':'#15803d')+'">'+(df>0?'▲':'▼')+Math.abs(df)+'%</span>':''; }
+      var stx=[['w','Working'],['h','Waiting on HO'],['i','Idle'],['n','Off shift?']][o.st];
+      var idle=o.st===2?'<div class="sub">for '+hbMinsTxt(t.last_mins)+'</div>':'';
+      var row='<tr class="hb-trow" onclick="hbTog(\''+k+'\')" style="cursor:pointer"><td class="nm">'+(t.done?'<span class="hb-rk">#'+o.rank+'</span> ':'')+hbEsc(t.tech)+(!hub?'<div class="sub">'+hbEsc(t.hub)+'</div>':'')+'</td>'+
+        '<td><span class="hb-st '+stx[0]+'">'+stx[1]+'</span>'+idle+'</td>'+
+        '<td>'+(o.a.length?o.a.map(function(x){return '<span class="hb-bk'+(x.r.mins>=120?' late':'')+'"><b>'+hbEsc(x.r.reg)+'</b> · '+(x.r.with_ho?'With HO':HB_STN[x.k])+' · '+hbAgo(x.r.mins)+'</span>';}).join(''):'<span class="sub">—</span>')+'</td>'+
+        '<td><b>'+t.done+'</b></td><td>'+(t.avg!=null?hbMinsTxt(t.avg)+d:'—')+'</td><td>'+(o.util!=null?o.util+'%':'—')+'</td></tr>';
+      if(open) row+='<tr><td colspan="6" style="background:#f8fafc">'+(t.list&&t.list.length?'<b style="font-size:11px;color:var(--muted)">CLOSED TODAY</b><br>'+t.list.map(function(j){return '<span class="hb-bk"><b>'+hbEsc(j.reg)+'</b> · '+hbEsc(j.typ||'')+' · '+hbMinsTxt(j.mins)+' · closed '+hbEsc(j.ended)+'</span>';}).join(''):'<span class="sub">No job cards closed today</span>')+'</td></tr>';
+      return row;
+    }).join('')+'</tbody></table><div class="hb-off">Click a technician to see today\'s job cards. Avg / job card includes time waiting for HO; Bike time = share of the day since first job card spent on bikes (excludes bikes with HO).</div>';
   } else h+='<div class="hb-none">No technician activity today</div>';
-  if(off.length) h+='<div class="hb-off"><b>No activity today ('+off.length+'):</b> '+off.map(function(o){return hbEsc(o.t.tech)+(!hub?' ('+hbEsc(o.t.hub)+')':'');}).join(', ')+'</div>';
+  if(off.length) h+='<div class="hb-off"><b>Off shift / no activity today ('+off.length+'):</b> '+off.map(function(o){return hbEsc(o.t.tech)+(!hub?' ('+hbEsc(o.t.hub)+')':'');}).join(', ')+'</div>';
   document.getElementById('hb-tgrid').innerHTML=h;
   document.getElementById('hb-ttl').textContent=hub||city||'All hubs';
   document.getElementById('hb-clk').textContent=new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toLowerCase();
