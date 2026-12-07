@@ -1207,12 +1207,14 @@ function hbRenderTechs(city,hub){
   var cnt=function(k){return list.filter(function(o){return o.st===k;}).length;};
   var bikes=list.reduce(function(n,o){return n+o.a.length;},0), done=list.reduce(function(n,o){return n+o.t.done;},0);
   var late=list.reduce(function(n,o){return n+o.a.filter(function(x){return x.r.mins>=120;}).length;},0);
-  var sc=function(v,l){return '<div class="hb-sc"><b>'+v+'</b>'+l+'</div>';};
+  var sc=function(v,l,sub){return '<div class="hb-sc"><b>'+v+'</b>'+l+(sub?'<div style="font-size:11px;margin-top:2px;color:#57534e">'+sub+'</div>':'')+'</div>';};
+  var byTyp={}; list.forEach(function(o){ o.a.forEach(function(x){ var t=hbTyp(x.r.typ)||'Other'; byTyp[t]=(byTyp[t]||0)+1; }); });
+  var typTxt=Object.keys(byTyp).sort(function(a,b){return byTyp[b]-byTyp[a];}).map(function(t){return t+' '+byTyp[t];}).join(' · ');
   var h='';
   var nIdle=cnt(2);
   if(waiting>0 && nIdle>0) h+='<div class="hb-alert">'+waiting+' bike'+(waiting>1?'s are':' is')+' waiting for a technician and '+nIdle+' technician'+(nIdle>1?'s are':' is')+' idle — assign now.</div>';
   else if(waiting>0) h+='<div class="hb-alert w">'+waiting+' bike'+(waiting>1?'s are':' is')+' waiting for a technician (none idle).</div>';
-  h+='<div class="hb-sum">'+sc(cnt(0),'Working')+sc(cnt(1),'Waiting on HO')+sc(nIdle,'Idle')+sc(waiting,'Waiting for technician')+sc(bikes,'Bikes in progress')+sc(late,'Over 2 hours')+sc(done,'Closed today')+'</div>';
+  h+='<div class="hb-sum">'+sc(cnt(0),'Working')+sc(cnt(1),'Waiting on HO')+sc(nIdle,'Idle')+sc(waiting,'Waiting for technician')+sc(bikes,'Bikes in progress',typTxt)+sc(late,'Over 2 hours')+sc(done,'Closed today')+'</div>';
   if(shown.length){
     h+='<table class="hb-tt"><thead><tr><th>Technician</th><th>Status</th><th>Bikes in progress</th><th>Closed today</th><th>Avg / job card</th><th>Bike time</th></tr></thead><tbody>'+
     shown.map(function(o){
