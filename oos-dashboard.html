@@ -1137,7 +1137,7 @@ document.addEventListener('DOMContentLoaded',function(){
 });
 
 /* ===== Hub Board tab: in-house DMS running-repair bikes by stage ===== */
-let HB_ROWS=[], HB_TECHS=[], HB_HUBS=[], HB_LOADED=0, HB_TIMER=null;
+let HB_ROWS=[], HB_TBIKES=[], HB_TECHS=[], HB_HUBS=[], HB_LOADED=0, HB_TIMER=null;
 function hbEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function hbStage(st,tech){
   st=String(st||'').toLowerCase();
@@ -1155,7 +1155,7 @@ async function hbLoad(){
     var tok=(window.authGetValidToken?await window.authGetValidToken():null)||ANON;
     var r=await fetch(SB+'/rest/v1/rpc/get_hub_board',{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:'{}'});
     if(!r.ok) throw new Error('HTTP '+r.status);
-    var d=await r.json(); HB_ROWS=Array.isArray(d)?d:(d.rows||[]); HB_HUBS=(d&&d.hubs)||[]; HB_TECHS=(d&&d.techs)||[]; HB_LOADED=Date.now();
+    var d=await r.json(); HB_ROWS=Array.isArray(d)?d:(d.rows||[]); HB_HUBS=(d&&d.hubs)||[]; HB_TECHS=(d&&d.techs)||[]; HB_TBIKES=(d&&d.tbikes)||[]; HB_LOADED=Date.now();
     hbFillCities(); hbRender();
   }catch(e){ document.getElementById('hb-upd').textContent='Could not load ('+e.message+')'; }
 }
@@ -1178,13 +1178,17 @@ function hbFillHubs(){
 function hbOnCity(){ hbFillHubs(); hbRender(); }
 var HB_STN=['JC created','Inspection','HO Approval','Issue parts','Repair','Quality check','Ready'];
 var HB_OPEN={};
+function hbTyp(t){ return ({'Running Repair':'RR','Rider Submission':'Rider','Bike Exchange':'Exchange','Manual JC':'Manual','Recovery':'Recovery'})[t]||t||''; }
 function hbTog(k){ HB_OPEN[k]=!HB_OPEN[k]; hbRender(); }
 function hbMinsTxt(m){ return m==null?'—':(m<60?m+'m':Math.floor(m/60)+'h '+(m%60)+'m'); }
 function hbRenderTechs(city,hub){
   var act={};
-  HB_ROWS.forEach(function(r){ var k=hbStage(r.status,r.tech); if(r.tech && k>=1 && k<=5) (act[r.hub+'|'+r.tech]=act[r.hub+'|'+r.tech]||[]).push({r:r,k:k}); });
-  var waiting=HB_ROWS.filter(function(r){return (!city||r.city===city)&&(!hub||r.hub===hub)&&hbStage(r.status,r.tech)===0;}).length;
-  var list=HB_TECHS.filter(function(t){return (!city||t.city===city)&&(!hub||t.hub===hub);}).map(function(t){
+  HB_TBIKES.forEach(function(r){ var k=hbStage(r.status,r.tech); if(r.tech && k>=1 && k<=5) (act[r.hub+'|'+r.tech]=act[r.hub+'|'+r.tech]||[]).push({r:r,k:k}); });
+  var known={}; HB_TECHS.forEach(function(t){known[t.hub+'|'+t.tech]=1;});
+  var techs=HB_TECHS.slice();
+  HB_TBIKES.forEach(function(r){ if(r.tech && !known[r.hub+'|'+r.tech]){ known[r.hub+'|'+r.tech]=1; techs.push({city:r.city,hub:r.hub,tech:r.tech,done:0,avg:null,last_mins:null,busy:0,first_mins:null,list:[]}); } });
+  var waiting=HB_TBIKES.filter(function(r){return (!city||r.city===city)&&(!hub||r.hub===hub)&&hbStage(r.status,r.tech)===0;}).length;
+  var list=techs.filter(function(t){return (!city||t.city===city)&&(!hub||t.hub===hub);}).map(function(t){
     var a=(act[t.hub+'|'+t.tech]||[]).sort(function(x,y){return y.r.mins-x.r.mins;});
     var onBike=a.filter(function(x){return !x.r.with_ho;}), withHo=a.filter(function(x){return x.r.with_ho;});
     var st;   // 0 working, 1 waiting on HO only, 2 idle (recent), 3 off shift / no activity
@@ -1222,7 +1226,7 @@ function hbRenderTechs(city,hub){
         '<td><b>'+t.done+'</b></td><td>'+(t.avg!=null?hbMinsTxt(t.avg)+d:'—')+'</td><td>'+(o.util!=null?o.util+'%':'—')+'</td></tr>';
       if(open) row+='<tr><td colspan="6" style="background:#f8fafc">'+(t.list&&t.list.length?'<b style="font-size:11px;color:var(--muted)">CLOSED TODAY</b><br>'+t.list.map(function(j){return '<span class="hb-bk"><b>'+hbEsc(j.reg)+'</b> · '+hbEsc(j.typ||'')+' · '+hbMinsTxt(j.mins)+' · closed '+hbEsc(j.ended)+'</span>';}).join(''):'<span class="sub">No job cards closed today</span>')+'</td></tr>';
       return row;
-    }).join('')+'</tbody></table><div class="hb-off">Click a technician to see today\'s job cards. Avg / job card includes time waiting for HO; Bike time = share of the day since first job card spent on bikes (excludes bikes with HO).</div>';
+    }).join('')+'</tbody></table><div class="hb-off">Includes all submission types. Click a technician to see today\'s job cards. Avg / job card includes time waiting for HO; Bike time = share of the day since first job card spent on bikes (excludes bikes with HO).</div>';
   } else h+='<div class="hb-none">No technician activity today</div>';
   if(off.length) h+='<div class="hb-off"><b>Off shift / no activity today ('+off.length+'):</b> '+off.map(function(o){return hbEsc(o.t.tech)+(!hub?' ('+hbEsc(o.t.hub)+')':'');}).join(', ')+'</div>';
   document.getElementById('hb-tgrid').innerHTML=h;
