@@ -961,15 +961,23 @@ body { overflow:auto!important; }
 #oostab-board .hb-age.late{color:var(--red)}
 #oostab-board .hb-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
 #oostab-board .hb-chip{font-size:11px;font-weight:600;padding:2px 9px;border-radius:11px;background:#f5f5f4;color:#57534e}
+#oostab-board .hb-tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+#oostab-board .hb-tc{background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px 14px}
+#oostab-board .hb-tc.idle{border-color:#fcd34d;background:#fffbeb}
+#oostab-board .hb-tn{font-size:17px;font-weight:700}
+#oostab-board .hb-ts{font-size:12px;font-weight:700;margin:3px 0 6px;color:#a16207}
+#oostab-board .hb-tc.busy .hb-ts{color:#15803d}
+#oostab-board .hb-tb{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0;border-top:1px dashed var(--border)}
 #oostab-board .hb-chip.t{background:#dcfce7;color:#15803d}#oostab-board .hb-chip.h{background:#dbeafe;color:#1d4ed8}
 </style>
   <div class="hb-bar">
     <span class="hb-ttl" id="hb-ttl">All hubs</span>
     <select id="hb-city" onchange="hbOnCity()"><option value="">All cities</option></select>
     <select id="hb-hub" onchange="hbRender()"><option value="">All hubs</option></select>
+    <select id="hb-view" onchange="hbRender()"><option value="bikes">Bikes</option><option value="techs">Technicians</option></select>
     <div class="hb-clock"><b id="hb-clk">--</b><span id="hb-upd">Loading…</span></div>
   </div>
-  <div class="hb-grid">
+  <div class="hb-grid" id="hb-grid">
     <div class="hb-col hb0"><div class="hb-h"><h3>JC created</h3><div class="hb-n" id="hb-n0">0</div></div><div class="hb-cards" id="hb-b0"></div></div>
     <div class="hb-col hb1"><div class="hb-h"><h3>Inspection</h3><div class="hb-n" id="hb-n1">0</div></div><div class="hb-cards" id="hb-b1"></div></div>
     <div class="hb-col hb2"><div class="hb-h"><h3>HO Approval</h3><div class="hb-n" id="hb-n2">0</div></div><div class="hb-cards" id="hb-b2"></div></div>
@@ -978,6 +986,7 @@ body { overflow:auto!important; }
     <div class="hb-col hb5"><div class="hb-h"><h3>Quality check</h3><div class="hb-n" id="hb-n5">0</div></div><div class="hb-cards" id="hb-b5"></div></div>
     <div class="hb-col hb6"><div class="hb-h"><h3>Ready for pickup / Closed</h3><div class="hb-n" id="hb-n6">0</div></div><div class="hb-cards" id="hb-b6"></div></div>
   </div>
+  <div class="hb-tgrid" id="hb-tgrid" style="display:none"></div>
   <div style="font-size:12px;color:var(--muted);margin-top:10px">Running-repair bikes on the in-house DMS only. Minutes = time in the current stage. Refreshes every 30 seconds.</div>
 </div>
 
@@ -1115,7 +1124,7 @@ document.addEventListener('DOMContentLoaded',function(){
 });
 
 /* ===== Hub Board tab: in-house DMS running-repair bikes by stage ===== */
-let HB_ROWS=[], HB_HUBS=[], HB_LOADED=0, HB_TIMER=null;
+let HB_ROWS=[], HB_TECHS=[], HB_HUBS=[], HB_LOADED=0, HB_TIMER=null;
 function hbEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function hbStage(st,tech){
   st=String(st||'').toLowerCase();
@@ -1133,7 +1142,7 @@ async function hbLoad(){
     var tok=(window.authGetValidToken?await window.authGetValidToken():null)||ANON;
     var r=await fetch(SB+'/rest/v1/rpc/get_hub_board',{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:'{}'});
     if(!r.ok) throw new Error('HTTP '+r.status);
-    var d=await r.json(); HB_ROWS=Array.isArray(d)?d:(d.rows||[]); HB_HUBS=(d&&d.hubs)||[]; HB_LOADED=Date.now();
+    var d=await r.json(); HB_ROWS=Array.isArray(d)?d:(d.rows||[]); HB_HUBS=(d&&d.hubs)||[]; HB_TECHS=(d&&d.techs)||[]; HB_LOADED=Date.now();
     hbFillCities(); hbRender();
   }catch(e){ document.getElementById('hb-upd').textContent='Could not load ('+e.message+')'; }
 }
@@ -1154,10 +1163,31 @@ function hbFillHubs(){
   el.value=hs.indexOf(cur)>=0?cur:'';
 }
 function hbOnCity(){ hbFillHubs(); hbRender(); }
+var HB_STN=['JC created','Inspection','HO Approval','Issue parts','Repair','Quality check','Ready'];
+function hbRenderTechs(city,hub){
+  var act={};
+  HB_ROWS.forEach(function(r){ var k=hbStage(r.status,r.tech); if(r.tech && k>=1 && k<=5) (act[r.hub+'|'+r.tech]=act[r.hub+'|'+r.tech]||[]).push({r:r,k:k}); });
+  var list=HB_TECHS.filter(function(t){return (!city||t.city===city)&&(!hub||t.hub===hub);}).map(function(t){ return {t:t,a:act[t.hub+'|'+t.tech]||[]}; });
+  list.sort(function(x,y){ return (x.a.length?1:0)-(y.a.length?1:0) || x.t.hub.localeCompare(y.t.hub) || x.t.tech.localeCompare(y.t.tech); });
+  var idle=list.filter(function(o){return !o.a.length;}).length;
+  document.getElementById('hb-tgrid').innerHTML=list.length?list.map(function(o){
+    var t=o.t, a=o.a.sort(function(x,y){return y.r.mins-x.r.mins;});
+    return '<div class="hb-tc '+(a.length?'busy':'idle')+'"><div class="hb-tn">'+hbEsc(t.tech)+'</div>'+
+      '<div class="hb-ts">'+(a.length?a.length+' bike'+(a.length>1?'s':'')+' in progress':'Idle')+' · '+t.done+' closed today'+(!hub?' · '+hbEsc(t.hub):'')+'</div>'+
+      a.map(function(x){return '<div class="hb-tb"><span><b>'+hbEsc(x.r.reg)+'</b> · '+HB_STN[x.k]+'</span><span class="hb-age'+(x.r.mins>=120?' late':'')+'">'+hbAgo(x.r.mins)+'</span></div>';}).join('')+'</div>';
+  }).join(''):'<div class="hb-none">No technicians</div>';
+  document.getElementById('hb-ttl').textContent=(hub||city||'All hubs')+' · '+idle+' idle of '+list.length+' technicians';
+  document.getElementById('hb-clk').textContent=new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toLowerCase();
+  if(HB_LOADED) document.getElementById('hb-upd').textContent='Updated '+new Date(HB_LOADED).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toLowerCase();
+}
 function hbRender(){
   var city=document.getElementById('hb-city').value, hub=document.getElementById('hb-hub').value;
   var list=HB_ROWS.filter(function(r){return (!city||r.city===city)&&(!hub||r.hub===hub);});
   document.getElementById('hb-ttl').textContent=hub||city||'All hubs';
+  var tv=document.getElementById('hb-view').value==='techs';
+  document.getElementById('hb-grid').style.display=tv?'none':'';
+  document.getElementById('hb-tgrid').style.display=tv?'':'none';
+  if(tv){ hbRenderTechs(city,hub); return; }
   var cols={0:[],1:[],2:[],3:[],4:[],5:[],6:[]};
   list.forEach(function(r){ cols[hbStage(r.status,r.tech)].push(r); });
   [0,1,2,3,4,5,6].forEach(function(k){
