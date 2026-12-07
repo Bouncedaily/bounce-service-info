@@ -3061,7 +3061,7 @@ function exportFleetDrilldownCSV() {
 }
 function renderDDTable(rows) {
   if (DD_STATUS !== 'OOS') { renderFleetDDTable(rows); return; }
-  let html = '<thead><tr><th>Reg No</th><th>Hub</th><th>Status</th><th>Repair Category</th><th class="num">Days OOS</th><th class="num">Est. Labour Hrs</th><th>Since</th><th>Department</th><th>PO Number / Category</th><th>Remarks</th><th>Action</th></tr></thead><tbody>';
+  let html = '<thead><tr><th>Reg No</th><th>Hub</th><th>City</th><th>Model</th><th>Status</th><th>Repair Category</th><th class="num">Days OOS</th><th class="num">Est. Labour Hrs</th><th>Since</th><th>Department</th><th>PO Number / Category</th><th>Remarks</th><th>Action</th></tr></thead><tbody>';
   rows.forEach(r => {
     const ageCls = (r.oos_age || 0) > 7 ? 'num dd-age-high' : 'num';
     const since = r.latest_oos_date ? fmtDateTime(r.latest_oos_date) : '—';
@@ -3069,6 +3069,8 @@ function renderDDTable(rows) {
     html += `<tr data-reg="${(r.reg_number||'').replace(/"/g,'&quot;')}" data-since="${(r.latest_oos_date||'').replace(/"/g,'&quot;')}">
       <td style="font-weight:600">${r.reg_number || '—'}</td>
       <td>${r.hub_name || '—'}</td>
+      <td>${r.city || '—'}</td>
+      <td>${r.model_name || '—'}</td>
       <td>${r.status || (r.oos_age != null ? 'OOS' : '—')}</td>
       <td>${r.repair_category || '—'}</td>
       <td class="${ageCls}">${r.oos_age ?? '—'}</td>
@@ -3102,7 +3104,7 @@ function exportDrilldownCSV() {
 function exportOOSDrilldownCSV() {
   if (DD_STATUS !== 'OOS' && DD_CURRENT_ROWS.length) { exportFleetDrilldownCSV(); return; }
   if (!DD_CURRENT_ROWS.length) return;
-  const header = ['Reg No', 'Hub', 'City', 'Status', 'Repair Category', 'Days OOS', 'Est. Labour Hrs', 'Latest OOS Date', 'Department', 'PO Number / Category', 'Remark'];
+  const header = ['Reg No', 'Hub', 'City', 'Model', 'Status', 'Repair Category', 'Days OOS', 'Est. Labour Hrs', 'Latest OOS Date', 'Department', 'PO Number / Category', 'Remark'];
   const rows = DD_CURRENT_ROWS.map(r => {
     const cached = REMARKS_CACHE[remarkKey(r.reg_number, r.latest_oos_date)];
     const remark = cached ? (cached.remark_type === 'Other' ? cached.remark_text : cached.remark_type) : '';
@@ -3111,7 +3113,7 @@ function exportOOSDrilldownCSV() {
     const labourHrs = r.total_labour_hrs;
     const status = r.status || (r.oos_age != null ? 'OOS' : '');
     return [
-      r.reg_number, r.hub_name, r.city, status, r.repair_category,
+      r.reg_number, r.hub_name, r.city, r.model_name, status, r.repair_category,
       r.oos_age, labourHrs != null ? Number(labourHrs).toFixed(1) : '', r.latest_oos_date ? fmtDateTime(r.latest_oos_date) : '', department, poCategory, remark
     ];
   });
