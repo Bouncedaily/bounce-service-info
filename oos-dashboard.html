@@ -942,8 +942,8 @@ body { overflow:auto!important; }
 #oostab-board .hb-bar select{padding:7px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:#fff;font-family:inherit}
 #oostab-board .hb-clock{margin-left:auto;text-align:right;font-size:12px;color:var(--muted)}
 #oostab-board .hb-clock b{display:block;font-size:24px;color:#1c1917;line-height:1.1}
-#oostab-board .hb-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
-@media(max-width:1500px){#oostab-board .hb-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#oostab-board .hb-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+@media(max-width:1300px){#oostab-board .hb-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:1100px){#oostab-board .hb-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:800px){#oostab-board .hb-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){#oostab-board .hb-grid{grid-template-columns:1fr}}
@@ -995,7 +995,6 @@ body { overflow:auto!important; }
     <div class="hb-col hb0"><div class="hb-h"><h3>JC created</h3><div class="hb-n" id="hb-n0">0</div></div><div class="hb-cards" id="hb-b0"></div></div>
     <div class="hb-col hb1"><div class="hb-h"><h3>Inspection</h3><div class="hb-n" id="hb-n1">0</div></div><div class="hb-cards" id="hb-b1"></div></div>
     <div class="hb-col hb2"><div class="hb-h"><h3>HO Approval</h3><div class="hb-n" id="hb-n2">0</div></div><div class="hb-cards" id="hb-b2"></div></div>
-    <div class="hb-col hb3"><div class="hb-h"><h3>Issue parts</h3><div class="hb-n" id="hb-n3">0</div></div><div class="hb-cards" id="hb-b3"></div></div>
     <div class="hb-col hb4"><div class="hb-h"><h3>Repair</h3><div class="hb-n" id="hb-n4">0</div></div><div class="hb-cards" id="hb-b4"></div></div>
     <div class="hb-col hb5"><div class="hb-h"><h3>Quality check</h3><div class="hb-n" id="hb-n5">0</div></div><div class="hb-cards" id="hb-b5"></div></div>
     <div class="hb-col hb6"><div class="hb-h"><h3>Ready for pickup / Closed</h3><div class="hb-n" id="hb-n6">0</div></div><div class="hb-cards" id="hb-b6"></div></div>
@@ -1143,7 +1142,7 @@ function hbEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){retu
 function hbStage(st,tech){
   st=String(st||'').toLowerCase();
   if(st==='ho_approval' || /approval/.test(st)) return 2;
-  if(/issue|parts?/.test(st)) return 3;
+  if(/issue|parts?/.test(st)) return 4;   // no separate Issue parts column: shown under Repair
   if(st==='repair') return 4;
   if(st==='fiqc') return 5;
   if(/ready|pick|rfd|closed/.test(st)) return 6;
@@ -1239,9 +1238,9 @@ function hbRender(){
   document.getElementById('hb-grid').style.display=tv?'none':'';
   document.getElementById('hb-tgrid').style.display=tv?'':'none';
   if(tv){ hbRenderTechs(city,hub); return; }
-  var cols={0:[],1:[],2:[],3:[],4:[],5:[],6:[]};
+  var cols={0:[],1:[],2:[],4:[],5:[],6:[]};
   list.forEach(function(r){ cols[hbStage(r.status,r.tech)].push(r); });
-  [0,1,2,3,4,5,6].forEach(function(k){
+  [0,1,2,4,5,6].forEach(function(k){
     var a=cols[k].sort(function(x,y){return y.mins-x.mins;});
     document.getElementById('hb-n'+k).textContent=a.length;
     document.getElementById('hb-b'+k).innerHTML=a.length?a.map(function(r){
