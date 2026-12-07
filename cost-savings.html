@@ -397,14 +397,21 @@ async function init() {
   pendingCats = new Set(savingsCats);
   partCats = partData || {}; pendingParts = {};
 
-  // The three job-card reads run together (they used to run one after another)
-  const names = mapping.map(m => `"${m.refurb_item_name.replace(/"/g,'\\"')}"`).join(',');
-  const forkNames = FORK_CHILD_NAMES.map(n => `"${n}"`).join(',');
-  const [rl, fl] = await Promise.all([
-    mapping.length ? sbGet(`jc_details?select=item_name,total_amount,end_time,city,hub_name,dms_cat&item_name=in.(${names})&line_type=eq.Part&end_time=gte.${earliestStart}&order=end_time.desc&limit=20000`) : Promise.resolve([]),
-    sbGet(`jc_details?select=item_name,total_amount,end_time,city,hub_name,draft_jc_id,dms_cat&item_name=in.(${forkNames})&line_type=eq.Part&end_time=gte.${earliestStart}&order=end_time.desc&limit=20000`),
-    checkUnmapped(earliestStart)
-  ]);
+  // One database call returns the mapped refurb lines, the fork child-part lines and any unmapped refurb names
+  // (three separate table reads kept timing out under load).
+  let L = null;
+  for (let t = 0; t < 3 && !L; t++) {
+    try {
+      const r = await fetch(`${INFO_URL}/rest/v1/rpc/get_cost_savings_lines`, { method: 'POST', headers: { ...authHeaders(t > 0 && _sbAnonFallback), 'Content-Type': 'application/json' }, body: JSON.stringify({ p_from: earliestStart, p_fork: FORK_CHILD_NAMES }) });
+      if (r.status === 401 || r.status === 403) _sbAnonFallback = true;
+      if (r.ok) L = await r.json(); else console.error('get_cost_savings_lines failed', r.status, await r.text());
+    } catch (e) { console.error('get_cost_savings_lines network error', e); }
+    if (!L) await new Promise(res => setTimeout(res, 800));
+  }
+  if (!L) _sbGetHadFailure = true;
+  L = L || { refurb: [], fork: [], unmapped: [] };
+  const rl = L.refurb, fl = L.fork;
+  showUnmapped(L.unmapped);
   refurbLines = Array.isArray(rl) ? rl : [];
   forkChildLines = Array.isArray(fl) ? fl : [];
   renderMappingTable();
@@ -427,11 +434,8 @@ function updateAdminToggle() {
   if (!window.authIsAdmin) return;
   document.getElementById('adminToggle').style.display = window.authIsAdmin() ? 'inline-flex' : 'none';
 }
-async function checkUnmapped(earliestStart) {
-  const known = new Set(mapping.map(m => m.refurb_item_name));
-  const all = await sbGet(`jc_details?select=item_name&item_name=like.Refurbished*&line_type=eq.Part&end_time=gte.${earliestStart}&limit=5000`);
-  if (!Array.isArray(all)) return;
-  const unmapped = [...new Set(all.map(r => r.item_name))].filter(n => !known.has(n));
+function showUnmapped(unmapped) {
+  unmapped = Array.isArray(unmapped) ? unmapped : [];
   const box = document.getElementById('unmappedWarn');
   if (unmapped.length) {
     box.style.display = 'flex';
