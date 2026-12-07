@@ -2,69 +2,96 @@
 <html lang="en"><head>
 <script src="auth-guard.js"></script>
 <script src="error-log.js"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Technician Scorecard</title>
+<title>Technician Productivity</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
-:root{--bg:#f4f6f9;--card:#fff;--border:#e2e8f0;--text:#0f172a;--text2:#334155;--muted:#64748b;--muted2:#94a3b8;--red:#dc2626;--blue:#2563eb;--green:#16a34a;--amber:#d97706;--font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif}
+:root{--bg:#f4f6f9;--card:#fff;--border:#e2e8f0;--text:#0f172a;--text2:#334155;--muted:#64748b;--muted2:#94a3b8;--red:#dc2626;--blue:#2563eb;--green:#16a34a;--amber:#d97706;--purple:#7c3aed;--font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow-y:auto;background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px}
-.wrap{padding:20px 24px}
+.wrap{padding:20px 24px;max-width:1500px}
 h1{font-size:20px;margin:0;font-weight:700}
 .psub{color:var(--muted);font-size:12px;margin:3px 0 14px}
 .bar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 16px;margin-bottom:14px}
-.bar .f{display:flex;flex-direction:column;gap:3px}
-.bar label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+.f{display:flex;flex-direction:column;gap:3px}
+.f label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;font-weight:600}
 input,select,button{padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;background:#fff;color:var(--text);font-family:inherit}
 button{cursor:pointer;font-weight:600}button:hover{background:#f1f5f9}
-button.pri{background:var(--red);border-color:var(--red);color:#fff}button.pri:hover{background:#b91c1c}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:7px;overflow:hidden}
+.seg button{border:none;border-radius:0;padding:6px 11px;background:#fff}.seg button.on{background:var(--text);color:#fff}
+.ins{background:var(--card);border:1px solid var(--border);border-left:4px solid var(--red);border-radius:10px;padding:12px 16px;margin-bottom:14px}
+.ins h3{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.ins li{margin:5px 0;line-height:1.45}.ins ul{margin:0;padding-left:18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-bottom:14px}
 .kpi{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:13px 15px}
-.kv{font-size:24px;font-weight:800}.kl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-top:3px}.ks{font-size:11px;color:var(--muted2);margin-top:2px}
-.card{background:var(--card);border:1px solid var(--border);border-radius:10px;margin-bottom:16px}
-.hd{padding:11px 16px;border-bottom:1px solid var(--border);font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.kv{font-size:26px;font-weight:800;line-height:1.1}.kl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-top:4px}
+.kd{font-size:11.5px;margin-top:4px;font-weight:600}.kd.g{color:var(--green)}.kd.b{color:var(--red)}.kd.n{color:var(--muted2);font-weight:500}
+.grid2{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;margin-bottom:14px}
+.grid2b{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:1000px){.grid2,.grid2b{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--border);border-radius:10px;margin-bottom:14px}
+.grid2 .card,.grid2b .card{margin-bottom:0}
+.hd{padding:11px 16px;border-bottom:1px solid var(--border);font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.hd small{font-weight:400;color:var(--muted);font-size:11px}
 .bd{padding:14px 16px}
-.tw{overflow:auto;max-height:70vh}
+.tw{overflow:auto;max-height:68vh}
 table{width:100%;border-collapse:collapse}
 th,td{padding:7px 9px;text-align:center;border-bottom:1px solid var(--border);white-space:nowrap;font-size:12.5px}
 th{background:#eef2f7;color:var(--text2);font-size:10px;text-transform:uppercase;letter-spacing:.03em;position:sticky;top:0;cursor:pointer;user-select:none}
-th:hover{background:#e2e8f2}
-td.l,th.l{text-align:left}
-tbody tr:hover td{background:#eef4ff}
-tr.row{cursor:pointer}
+th:hover{background:#e2e8f2}td.l,th.l{text-align:left}
+tbody tr:hover td{background:#eef4ff}tr.row{cursor:pointer}
 .rk{color:var(--muted2);font-weight:700}
 .hi{color:var(--green);font-weight:700}.lo{color:var(--red);font-weight:700}.mid{color:var(--amber);font-weight:600}
 .sub{display:block;font-size:10.5px;color:var(--muted2);font-weight:400}
-.pill{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:700}
+.pill{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700}
 .pill.y{background:#fee2e2;color:#b91c1c}.pill.n{background:#f1f5f9;color:var(--muted)}
-.empty{padding:40px;text-align:center;color:var(--muted)}
-.note{font-size:11px;color:var(--muted);padding:8px 16px;border-top:1px solid var(--border)}
+.sg-star{background:#dcfce7;color:#15803d}.sg-fast{background:#fef3c7;color:#a16207}.sg-care{background:#dbeafe;color:#1d4ed8}.sg-help{background:#fee2e2;color:#b91c1c}.sg-ok{background:#f1f5f9;color:var(--muted)}
+.empty{padding:36px;text-align:center;color:var(--muted)}
+.note{font-size:11px;color:var(--muted);padding:9px 16px;border-top:1px solid var(--border);line-height:1.5}
+.pipe{display:flex;flex-direction:column;gap:9px}
+.pr{display:grid;grid-template-columns:96px 1fr 120px;gap:10px;align-items:center}
+.pr .nm{font-weight:600;text-transform:capitalize}.pr .tr{background:#eef2f7;border-radius:6px;height:22px;position:relative;overflow:hidden}
+.pr .fl{position:absolute;inset:0 auto 0 0;background:#93c5fd}.pr .fl2{position:absolute;inset:0 auto 0 0;background:#f87171}
+.pr .nu{font-size:11.5px;color:var(--muted);text-align:right}
 #modal{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:50;align-items:center;justify-content:center;padding:20px}
-#modal .box{background:#fff;border-radius:12px;max-width:1000px;width:100%;max-height:88vh;display:flex;flex-direction:column}
-#modal .tw{max-height:none;flex:1}
-.x{background:none;border:none;font-size:20px;line-height:1}
+#modal .box{background:#fff;border-radius:12px;max-width:1100px;width:100%;max-height:88vh;display:flex;flex-direction:column}
+#modal .tw{max-height:none;flex:1}.x{background:none;border:none;font-size:20px;line-height:1}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:8px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
 </style></head><body><div class="wrap">
-<h1>Technician Scorecard</h1>
-<div class="psub" id="sub">Job cards per day, average time, comebacks and HO rejections per technician.</div>
+<h1>Technician Productivity</h1>
+<div class="psub" id="sub">Throughput, speed and quality of every technician — and where the repair time goes.</div>
 
 <div class="bar">
-  <div class="f"><label>From</label><input type="date" id="from"></div>
-  <div class="f"><label>To</label><input type="date" id="to"></div>
-  <div class="f"><label>Quick</label><div style="display:flex;gap:4px"><button onclick="quick(7)">7d</button><button onclick="quick(14)">14d</button><button onclick="quick(30)">30d</button><button onclick="quick(60)">60d</button></div></div>
+  <div class="f"><label>Period</label><div class="seg" id="seg"><button data-d="7" onclick="quick(7)">7 days</button><button data-d="14" onclick="quick(14)">14 days</button><button data-d="30" class="on" onclick="quick(30)">30 days</button></div></div>
+  <div class="f"><label>From</label><input type="date" id="from" onchange="customRange()"></div>
+  <div class="f"><label>To</label><input type="date" id="to" onchange="customRange()"></div>
   <div class="f"><label>City</label><select id="city" onchange="cityChanged()"><option value="">All cities</option></select></div>
-  <div class="f"><label>Hub</label><select id="hub" onchange="render()"><option value="">All hubs</option></select></div>
+  <div class="f"><label>Hub</label><select id="hub" onchange="load()"><option value="">All hubs</option></select></div>
   <div class="f"><label>Min job cards</label><input type="number" id="minjc" value="10" min="0" style="width:80px" onchange="render()"></div>
-  <div class="f"><label>Search</label><input id="q" placeholder="Technician…" oninput="render()" style="width:160px"></div>
-  <div class="f"><label>&nbsp;</label><div style="display:flex;gap:6px"><button class="pri" onclick="load()">Load</button><button onclick="csv()"><i class="ti ti-download"></i> CSV</button></div></div>
+  <div class="f"><label>Search technician</label><input id="q" placeholder="Name…" oninput="render()" style="width:160px"></div>
+  <div class="f"><label>&nbsp;</label><button onclick="csv()"><i class="ti ti-download"></i> CSV</button></div>
 </div>
 
+<div class="ins" id="ins" style="display:none"></div>
 <div class="kpis" id="kpis"></div>
 
-<div class="card"><div class="hd">Job cards closed per day <span style="font-weight:400;color:var(--muted);font-size:11px" id="dnote"></span></div><div class="bd"><div style="height:200px"><canvas id="ch"></canvas></div></div></div>
+<div class="grid2">
+  <div class="card"><div class="hd">Where the time goes <small>median minutes per stage, by hub</small></div><div class="bd"><div style="height:290px"><canvas id="chStage"></canvas></div>
+    <div class="legend"><span><i style="background:#64748b"></i>Waiting for assignment</span><span><i style="background:#2563eb"></i>Inspection</span><span><i style="background:#7c3aed"></i>HO approval</span><span><i style="background:#d97706"></i>Repair</span><span><i style="background:#16a34a"></i>FIQC</span></div></div></div>
+  <div class="card"><div class="hd">Open right now <small id="opensub"></small></div><div class="bd"><div class="pipe" id="pipe"></div><div class="legend"><span><i style="background:#93c5fd"></i>Open under 24 h</span><span><i style="background:#f87171"></i>Open over 24 h</span></div></div></div>
+</div>
 
-<div class="card"><div class="hd"><span>Leaderboard <span id="cnt" style="font-weight:400;color:var(--muted)"></span></span><span style="font-weight:400;color:var(--muted);font-size:11px">Click a row to see that technician's job cards · click a header to sort</span></div>
-<div class="tw"><table><thead><tr id="th"></tr></thead><tbody id="tb"></tbody></table></div>
-<div class="note">Source: the job card lifecycle feed only (in-house DMS hubs; it starts on 26 Nov 2026, so shorter windows are more reliable). Job cards = closed in the period, all submission types. Time = job card created → closed (cards over 24 h are left out of the average, not the median). Comeback % = Intrip job cards where the same bike got a new job card within 7 days, counted only for cards closed at least 7 days ago. HO rejection % = HO send-backs ÷ (send-backs + approvals). First-pass % = job cards that went to HO and were never sent back. Repair, Assign wait and FIQC fails come straight from the feed. Green/red marks are against the filtered group average.</div</div></div>
+<div class="grid2b">
+  <div class="card"><div class="hd">Speed vs quality <small>each dot is a technician · size = job cards</small></div><div class="bd"><div style="height:330px"><canvas id="chQ"></canvas></div>
+    <div class="legend"><span><i style="background:#16a34a"></i>Star: fast and clean</span><span><i style="background:#d97706"></i>Fast, check quality</span><span><i style="background:#2563eb"></i>Careful but slow</span><span><i style="background:#dc2626"></i>Needs support</span><span><i style="background:#94a3b8"></i>On track</span></div></div></div>
+  <div class="card"><div class="hd">Job cards closed per day <small>and technicians working</small></div><div class="bd"><div style="height:330px"><canvas id="chD"></canvas></div></div></div>
+</div>
+
+<div class="card">
+  <div class="hd"><div class="seg" id="tabs"><button class="on" data-t="tech" onclick="tab('tech')">Technicians</button><button data-t="hub" onclick="tab('hub')">Hubs</button><button data-t="stuck" onclick="tab('stuck')">Stuck job cards</button></div><small id="tabnote">Click a technician to see their job cards · click a header to sort</small></div>
+  <div class="tw"><table><thead><tr id="th"></tr></thead><tbody id="tb"></tbody></table></div>
+  <div class="note" id="note"></div>
+</div>
 </div>
 
 <div id="modal" onclick="if(event.target===this)closeM()"><div class="box"><div class="hd"><span id="mt"></span><button class="x" onclick="closeM()">×</button></div><div class="tw" id="mb"></div></div></div>
@@ -72,97 +99,176 @@ tr.row{cursor:pointer}
 <script>
 const SB='https://fuslpeyhpmofzijrotkb.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ1c2xwZXlocG1vZnppanJvdGtiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg3NDg0NDgsImV4cCI6MjA5NDMyNDQ0OH0.IGtWV-bus0Tc1i3z7hWuFZEda06q8L31YyBgiOFujbs';
-let RAW=null, SORT={k:'jpd',dir:-1}, CH=null, PER={s:'',e:''};
+let RAW=null,OV=null,HUBS=[],SORT={k:'jcs',dir:-1},TAB='tech',PER={s:'',e:''},CH={},LOADN=0;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
-function fmtMin(m){if(m==null)return '–';m=Math.round(m);return m<60?m+'m':Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m'}
+const addDays=(s,n)=>{const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return iso(d)};
+function fmtMin(m){if(m==null)return '–';m=Math.round(m);if(m<60)return m+'m';if(m<1440)return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m';return (m/1440).toFixed(1)+'d'}
 const pct=(a,b)=>b>0?100*a/b:null;
 const fp=v=>v==null?'–':v.toFixed(1)+'%';
+const med=a=>{a=a.filter(x=>x!=null).sort((x,y)=>x-y);if(!a.length)return null;const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
 async function rpc(fn,body){
   const tok=(window.authGetValidToken?await window.authGetValidToken():null)||ANON;
   const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(!r.ok){let t='';try{t=(await r.json()).message}catch(e){}throw new Error(t||('HTTP '+r.status))}
   return r.json();
 }
-function quick(n){const t=new Date(),f=new Date();f.setDate(t.getDate()-(n-1));$('from').value=iso(f);$('to').value=iso(t);load()}
+function quick(n){const t=new Date();$('to').value=iso(t);$('from').value=addDays(iso(t),-(n-1));document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',+b.dataset.d===n));load()}
+function customRange(){document.querySelectorAll('#seg button').forEach(b=>b.classList.remove('on'));load()}
+function cityChanged(){fillHubs();load()}
+function fillHubs(){const c=$('city').value,hv=$('hub').value;const hs=HUBS.filter(h=>!c||h.city===c).map(h=>h.hub);$('hub').innerHTML='<option value="">All hubs</option>'+hs.map(h=>`<option>${esc(h)}</option>`).join('');$('hub').value=hs.includes(hv)?hv:''}
 async function load(){
-  const s=$('from').value,e=$('to').value;if(!s||!e)return;
+  const s=$('from').value,e=$('to').value;if(!s||!e)return;const n=++LOADN;
   $('tb').innerHTML='<tr><td colspan="16" class="empty">Loading…</td></tr>';
+  const args={p_start:s,p_end:e,p_city:$('city').value||null,p_hub:$('hub').value||null};
   try{
-    RAW=await rpc('get_technician_scorecard',{p_start:s,p_end:e,p_city:null,p_hub:null});
+    const [sc,ov]=await Promise.all([rpc('get_technician_scorecard',args),rpc('get_tech_overview',args)]);
+    if(n!==LOADN)return;RAW=sc;OV=ov;
   }catch(err){$('tb').innerHTML='<tr><td colspan="16" class="empty">Could not load: '+esc(err.message)+'</td></tr>';return}
   PER={s,e};
-  const cities=[...new Set(RAW.rows.map(r=>r.city).filter(Boolean))].sort();
-  const cv=$('city').value;$('city').innerHTML='<option value="">All cities</option>'+cities.map(c=>`<option>${esc(c)}</option>`).join('');$('city').value=cities.includes(cv)?cv:'';
-  cityChanged(true);
-  $('sub').textContent=`${s} to ${e} · data as of ${RAW.asof} IST`;
+  if(!HUBS.length){ // first load: remember the full hub list for the filters
+    try{const all=await rpc('get_technician_scorecard',{p_start:addDays(s,-60),p_end:e,p_city:null,p_hub:null});HUBS=all.hubs}catch(x){HUBS=RAW.hubs}
+    const cities=[...new Set(HUBS.map(h=>h.city))].sort();$('city').innerHTML='<option value="">All cities</option>'+cities.map(c=>`<option>${esc(c)}</option>`).join('');fillHubs();
+  }
+  $('sub').textContent=`${s} to ${e} · lifecycle feed from ${RAW.feed_from||'–'} · refreshed ${RAW.feed_synced||'–'} IST`;
   render();
 }
-function cityChanged(keep){
-  const c=$('city').value;const hv=$('hub').value;
-  const hubs=[...new Set(RAW.rows.filter(r=>!c||r.city===c).map(r=>r.hub).filter(Boolean))].sort();
-  $('hub').innerHTML='<option value="">All hubs</option>'+hubs.map(h=>`<option>${esc(h)}</option>`).join('');
-  $('hub').value=hubs.includes(hv)?hv:'';
-  if(!keep)render();
-}
-const COLS=[
- {k:'tech',l:'Technician',left:1},{k:'hub',l:'Hub',left:1},
- {k:'jcs',l:'Job cards'},{k:'jpd',l:'Per active day'},{k:'active_days',l:'Active days'},
- {k:'avg_tat_min',l:'Avg time'},{k:'med_tat_min',l:'Median time'},
- {k:'cbp',l:'Comeback % (7d)'},{k:'rejp',l:'HO rejection %'},{k:'fpp',l:'First-pass %'},
- {k:'med_repair',l:'Repair (median)'},{k:'med_assign',l:'Assign wait'},{k:'fqf',l:'FIQC fails'},{k:'mix',l:'Mix',nosort:1}
-];
 function rows(){
-  const c=$('city').value,h=$('hub').value,q=$('q').value.trim().toLowerCase(),mn=+$('minjc').value||0;
-  return RAW.rows.filter(r=>(!c||r.city===c)&&(!h||r.hub===h)&&(!q||r.tech.toLowerCase().includes(q))&&r.jcs>=mn).map(r=>({...r,
-    jpd:r.active_days?r.jcs/r.active_days:0,
+  const q=$('q').value.trim().toLowerCase(),mn=+$('minjc').value||0;
+  return RAW.rows.filter(r=>(!q||r.tech.toLowerCase().includes(q))&&r.jcs>=mn).map(r=>({...r,jpd:r.active_days?r.jcs/r.active_days:0,
     cbp:pct(r.comebacks,r.rr_matured),rejp:pct(r.ho_rej,r.ho_cycles),fpp:pct(r.first_pass,r.ho_jcs),sbp:pct(r.jcs_sentback,r.ho_jcs),fqf:r.fiqc_fails}));
 }
-function render(){
-  if(!RAW)return;
-  const R=rows();
-  const sum=k=>R.reduce((a,r)=>a+(r[k]||0),0);
-  const jcs=sum('jcs'),ad=sum('active_days');
-  const wavg=(()=>{let n=0,d=0;R.forEach(r=>{if(r.avg_tat_min!=null){n+=r.avg_tat_min*r.jcs;d+=r.jcs}});return d?n/d:null})();
-  const cb=pct(sum('comebacks'),sum('rr_matured')),rj=pct(sum('ho_rej'),sum('ho_cycles')),fpa=pct(sum('first_pass'),sum('ho_jcs'));
-  AVG={jpd:ad?jcs/ad:0,avg:wavg,cb,rj,fp:fpa};
-  const K=(v,l,s)=>`<div class="kpi"><div class="kv">${v}</div><div class="kl">${l}</div><div class="ks">${s||''}</div></div>`;
-  $('kpis').innerHTML=K(R.length,'Technicians','active in period')+K(jcs.toLocaleString(),'Job cards closed','')+K(AVG.jpd.toFixed(1),'Per technician per active day','')+K(fmtMin(wavg),'Avg time','opened → closed')+K(fp(cb),'Comeback rate','Intrip repeat within 7 days')+K(fp(rj),'HO rejection rate','of approval cycles')+K(fp(fpa),'First-pass at HO','no rejection');
-  // daily chart
-  const d=RAW.daily||[];
-  $('dnote').textContent=(RAW.hubs&&($('city').value||$('hub').value))?'(chart shows all technicians in the period)':'';
-  if(CH)CH.destroy();
-  CH=new Chart($('ch'),{type:'bar',data:{labels:d.map(x=>x.date.slice(5)),datasets:[{label:'Job cards',data:d.map(x=>x.jcs),backgroundColor:'#2563eb',yAxisID:'y'},{type:'line',label:'Technicians working',data:d.map(x=>x.techs),borderColor:'#dc2626',backgroundColor:'#dc2626',pointRadius:2,yAxisID:'y1'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},scales:{y:{beginAtZero:true,title:{display:true,text:'Job cards'}},y1:{beginAtZero:true,position:'right',grid:{display:false},title:{display:true,text:'Technicians'}}}}});
-  // table
-  $('th').innerHTML='<th>#</th>'+COLS.map(c=>`<th class="${c.left?'l':''}" ${c.nosort?'':`onclick="sortBy('${c.k}')"`}>${c.l}${SORT.k===c.k?(SORT.dir>0?' ▲':' ▼'):''}</th>`).join('');
-  const s=SORT;
-  R.sort((a,b)=>{const x=a[s.k],y=b[s.k];if(typeof x==='string'||typeof y==='string')return s.dir*String(x||'').localeCompare(String(y||''));return s.dir*((x==null?-1e9:x)-(y==null?-1e9:y))});
-  $('cnt').textContent='('+R.length+')';
-  if(!R.length){$('tb').innerHTML='<tr><td colspan="16" class="empty">No technicians match the filters.</td></tr>';return}
-  const cl=(v,avg,lowGood)=>{if(v==null||avg==null)return '';const r=avg?v/avg:1;if(lowGood)return r>1.25?'lo':r<0.75?'hi':'';return r>1.25?'hi':r<0.75?'lo':''};
-  $('tb').innerHTML=R.map((r,i)=>{
-    const mix=[['Intrip',r.n_intrip],['Submission',r.n_sub],['Manual',r.n_man]].filter(x=>x[1]>0).map(x=>x[0]+' '+x[1]).join(' · ');
-    return `<tr class="row" data-i="${i}" onclick="drill(${JSON.stringify(r.tech).replace(/"/g,'&quot;')},${JSON.stringify(r.hub).replace(/"/g,'&quot;')})">
-      <td class="rk">${i+1}</td><td class="l"><b>${esc(r.tech)}</b></td><td class="l">${esc(r.hub)}</td>
-      <td>${r.jcs}</td><td class="${cl(r.jpd,AVG.jpd,false)}">${r.jpd.toFixed(1)}</td><td>${r.active_days}</td>
-      <td class="${cl(r.avg_tat_min,AVG.avg,true)}">${fmtMin(r.avg_tat_min)}</td><td>${fmtMin(r.med_tat_min)}</td>
-      <td class="${cl(r.cbp,AVG.cb,true)}">${fp(r.cbp)}<span class="sub">${r.comebacks}/${r.rr_matured}</span></td>
-      <td class="${cl(r.rejp,AVG.rj,true)}">${fp(r.rejp)}<span class="sub">${r.ho_rej}/${r.ho_cycles}</span></td>
-      <td class="${cl(r.fpp,AVG.fp,false)}">${fp(r.fpp)}<span class="sub">${r.first_pass}/${r.ho_jcs}</span></td>
-      <td>${fmtMin(r.med_repair)}</td><td>${fmtMin(r.med_assign)}</td><td class="${r.fqf?'mid':''}">${r.fqf}</td>
-      <td class="l" style="color:var(--muted);font-size:11.5px">${mix}</td></tr>`}).join('');
-  window._R=R;
+function signals(R){
+  const q=R.filter(r=>r.sbp!=null&&r.ho_jcs>=5);
+  const mj=med(R.map(r=>r.jpd)),ms=med(q.map(r=>r.sbp));
+  R.forEach(r=>{
+    if(r.sbp==null||r.ho_jcs<5){r.sig='ok';return}
+    const fast=r.jpd>=mj,slow=r.jpd<mj*0.75,bad=r.sbp>ms*1.25,good=r.sbp<=ms;
+    r.sig=fast&&good?'star':fast&&bad?'fast':slow&&bad?'help':slow&&good?'care':'ok';
+  });
+  return {mj,ms};
 }
-let AVG={};
-function sortBy(k){SORT=SORT.k===k?{k,dir:-SORT.dir}:{k,dir:(k==='tech'||k==='hub')?1:-1};render()}
+const SIG={star:['Star','sg-star'],fast:['Fast, check quality','sg-fast'],care:['Careful but slow','sg-care'],help:['Needs support','sg-help'],ok:['On track','sg-ok']};
+const SIGCOL={star:'#16a34a',fast:'#d97706',care:'#2563eb',help:'#dc2626',ok:'#94a3b8'};
+function delta(cur,prev,lowGood,unit,dec){
+  if(prev==null||cur==null||!OV.cmp_ok)return '<div class="kd n">no earlier period to compare</div>';
+  const d=cur-prev;if(Math.abs(d)<(dec?0.05:0.5))return '<div class="kd n">flat vs previous period</div>';
+  const good=lowGood?d<0:d>0;
+  return `<div class="kd ${good?'g':'b'}">${d>0?'▲':'▼'} ${Math.abs(d).toFixed(dec||0)}${unit||''} vs previous period</div>`;
+}
+function render(){
+  if(!RAW||!OV)return;
+  const R=rows();const {mj,ms}=signals(R);signals_ms=ms;window._R=R;
+  // comparison is only valid if the feed already covered the previous window
+  OV.cmp_ok=RAW.feed_from&&addDays(PER.s,-(Math.round((new Date(PER.e)-new Date(PER.s))/864e5)+1))>=RAW.feed_from;
+  const n=OV.now,p=OV.prev,ob=OV.open_by_stage||[],openN=OV.open_total||0,over24=ob.reduce((a,x)=>a+x.over24,0),nt=ob.reduce((a,x)=>a+x.no_tech,0);
+  const K=(v,l,d)=>`<div class="kpi"><div class="kv">${v}</div><div class="kl">${l}</div>${d||''}</div>`;
+  $('kpis').innerHTML=
+    K((n.jcs||0).toLocaleString(),'Job cards closed',delta(n.jcs,p.jcs,false,'',0))+
+    K((n.per_tech_day==null?'–':(+n.per_tech_day).toFixed(1)),'Per technician per day',delta(n.per_tech_day,p.per_tech_day,false,'',1))+
+    K(fmtMin(n.med_total),'Median time, created → closed',delta(n.med_total,p.med_total,true,'m',0))+
+    K(fp(n.over24_pct),'Closed after more than 24 h',delta(n.over24_pct,p.over24_pct,true,' pts',1))+
+    K(fp(n.sentback_pct),'Sent back by HO',delta(n.sentback_pct,p.sentback_pct,true,' pts',1))+
+    K(n.fiqc_fails||0,'FIQC fails','<div class="kd n">in this period</div>')+
+    K(openN.toLocaleString(),'Open now',`<div class="kd ${over24>openN*0.3?'b':'n'}">${over24} open over 24 h${nt?` · ${nt} unassigned`:''}</div>`);
+  insights(R,n,ob,nt,over24,openN);
+  charts(R,mj,ms);pipe(ob,openN);
+  tab(TAB,true);
+}
+function insights(R,n,ob,nt,over24,openN){
+  const out=[],hs=OV.hub_stages||[];
+  if(hs.length>1){
+    const sl=[...hs].sort((a,b)=>b.med_total-a.med_total)[0],all=med(hs.map(h=>h.med_total));
+    const st=['assign','inspect','ho','repair','fiqc'],nm={assign:'waiting for assignment',inspect:'inspection',ho:'HO approval',repair:'repair',fiqc:'FIQC'};
+    let worst=null,wr=0;st.forEach(k=>{const m=med(hs.map(h=>h[k]));if(m>0&&sl[k]/m>wr){wr=sl[k]/m;worst=k}});
+    if(sl.med_total>all*1.3)out.push(`<b>${esc(sl.hub)}</b> is the slowest hub: median ${fmtMin(sl.med_total)} against ${fmtMin(all)} across hubs${worst&&wr>1.3?`, mostly <b>${nm[worst]}</b> (${fmtMin(sl[worst])} vs ${fmtMin(med(hs.map(h=>h[worst])))} typical)`:''}.`);
+  }
+  if(nt>0){const ins=ob.find(x=>x.stage==='inspection');out.push(`<b>${nt} open job cards have no technician assigned</b>${ins?` — ${ins.over24} job cards sit over 24 h in inspection`:''}. Assignment is the biggest lever on total time.`)}
+  else if(over24>openN*0.3&&openN>20)out.push(`<b>${over24} of ${openN} open job cards are over 24 h old</b>. See the Stuck job cards tab.`);
+  const bad=R.filter(r=>r.sig==='help'||r.sig==='fast').sort((a,b)=>b.sbp-a.sbp).slice(0,3);
+  if(bad.length)out.push(`Highest HO send-back rates (with at least 5 HO job cards): ${bad.map(r=>`<b>${esc(r.tech)}</b> (${esc(r.hub)}, ${r.sbp.toFixed(0)}%)`).join(', ')}. Group median is ${fp(signals_ms)}.`);
+  const stars=R.filter(r=>r.sig==='star').sort((a,b)=>b.jcs-a.jcs).slice(0,3);
+  if(stars.length)out.push(`Strongest: ${stars.map(r=>`<b>${esc(r.tech)}</b> (${r.jpd.toFixed(1)}/day, ${r.sbp.toFixed(0)}% sent back)`).join(', ')} — fast and clean; good people to pair with the slower ones.`);
+  if(n.over24_pct>20)out.push(`${fp(n.over24_pct)} of job cards take over 24 h to close. The median is ${fmtMin(n.med_total)}, so the average is being pulled up by a long tail of stuck cards, not by typical repairs.`);
+  $('ins').style.display=out.length?'block':'none';
+  $('ins').innerHTML='<h3>What needs attention</h3><ul>'+out.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+}
+let signals_ms=null;
+function charts(R,mj,ms){
+  signals_ms=ms;
+  Object.values(CH).forEach(c=>c&&c.destroy());
+  const hs=OV.hub_stages||[];
+  const stages=[['assign','Waiting for assignment','#64748b'],['inspect','Inspection','#2563eb'],['ho','HO approval','#7c3aed'],['repair','Repair','#d97706'],['fiqc','FIQC','#16a34a']];
+  CH.s=new Chart($('chStage'),{type:'bar',data:{labels:hs.map(h=>h.hub),datasets:stages.map(s=>({label:s[1],data:hs.map(h=>h[s[0]]||0),backgroundColor:s[2]}))},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.dataset.label+': '+fmtMin(c.raw),footer:i=>'Median total: '+fmtMin(hs[i[0].dataIndex].med_total)+' · '+hs[i[0].dataIndex].jcs+' job cards'}}},scales:{x:{stacked:true,title:{display:true,text:'Minutes (sum of stage medians)'}},y:{stacked:true}}}});
+  // quadrant
+  const q=R.filter(r=>r.sbp!=null&&r.ho_jcs>=5);
+  const ds=Object.keys(SIG).map(k=>({label:SIG[k][0],backgroundColor:SIGCOL[k]+'cc',borderColor:SIGCOL[k],data:q.filter(r=>r.sig===k).map(r=>({x:+r.jpd.toFixed(2),y:+r.sbp.toFixed(1),r:Math.max(4,Math.min(16,Math.sqrt(r.jcs)*1.4)),t:r}))}));
+  const lines={id:'ml',afterDatasetsDraw(c){const {ctx,chartArea:a,scales:{x,y}}=c;ctx.save();ctx.strokeStyle='#94a3b8';ctx.setLineDash([4,4]);ctx.lineWidth=1;
+    if(mj!=null){const px=x.getPixelForValue(mj);ctx.beginPath();ctx.moveTo(px,a.top);ctx.lineTo(px,a.bottom);ctx.stroke()}
+    if(ms!=null){const py=y.getPixelForValue(ms);ctx.beginPath();ctx.moveTo(a.left,py);ctx.lineTo(a.right,py);ctx.stroke()}ctx.restore()}};
+  CH.q=new Chart($('chQ'),{type:'bubble',data:{datasets:ds},plugins:[lines],options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>{const t=c.raw.t;return `${t.tech} (${t.hub}): ${t.jpd.toFixed(1)}/day, ${t.sbp.toFixed(0)}% sent back, ${t.jcs} job cards`}}}},
+    scales:{x:{beginAtZero:true,title:{display:true,text:'Job cards per active day  →  faster'}},y:{beginAtZero:true,title:{display:true,text:'Sent back by HO %  →  worse'}}},
+    onClick:(e,els)=>{if(els.length){const t=ds[els[0].datasetIndex].data[els[0].index].t;drill(t.tech,t.hub)}}}});
+  const d=RAW.daily||[];
+  CH.d=new Chart($('chD'),{type:'bar',data:{labels:d.map(x=>x.date.slice(5)),datasets:[{label:'Job cards',data:d.map(x=>x.jcs),backgroundColor:'#2563eb',yAxisID:'y'},{type:'line',label:'Technicians working',data:d.map(x=>x.techs),borderColor:'#dc2626',backgroundColor:'#dc2626',pointRadius:2,yAxisID:'y1'}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},scales:{y:{beginAtZero:true,title:{display:true,text:'Job cards'}},y1:{beginAtZero:true,position:'right',grid:{display:false},title:{display:true,text:'Technicians'}}}}});
+}
+function pipe(ob,openN){
+  const mx=Math.max(1,...ob.map(x=>x.n));
+  const nm={inspection:'Inspection',repair:'Repair',fiqc:'FIQC',ho_approval:'HO approval'};
+  $('opensub').textContent=openN+' job cards in progress';
+  $('pipe').innerHTML=ob.length?ob.map(x=>`<div class="pr"><div class="nm">${esc(nm[x.stage]||x.stage)}</div><div class="tr"><div class="fl" style="width:${100*x.n/mx}%"></div><div class="fl2" style="width:${100*x.over24/mx}%"></div></div><div class="nu"><b>${x.n}</b> · ${x.over24} over 24 h${x.no_tech?`<br>${x.no_tech} unassigned`:''}</div></div>`).join(''):'<div class="empty">Nothing open.</div>';
+}
+const TCOLS=[
+ {k:'tech',l:'Technician',left:1},{k:'hub',l:'Hub',left:1},{k:'sig',l:'Signal',left:1},
+ {k:'jcs',l:'Job cards'},{k:'jpd',l:'Per active day'},{k:'active_days',l:'Active days'},
+ {k:'avg_tat_min',l:'Avg time'},{k:'med_tat_min',l:'Median time'},
+ {k:'med_repair',l:'Repair (median)'},{k:'med_assign',l:'Assign wait'},
+ {k:'sbp',l:'Sent back by HO'},{k:'rejp',l:'HO rejection %'},{k:'fqf',l:'FIQC fails'},{k:'cbp',l:'Comeback % (7d)'}
+];
+const HCOLS=[{k:'hub',l:'Hub',left:1},{k:'city',l:'City',left:1},{k:'techs',l:'Technicians'},{k:'jcs',l:'Job cards'},{k:'per_tech_day',l:'Per tech per day'},{k:'med_total',l:'Median time'},{k:'assign',l:'Assign'},{k:'inspect',l:'Inspect'},{k:'ho',l:'HO'},{k:'repair',l:'Repair'},{k:'fiqc',l:'FIQC'},{k:'over24_pct',l:'Over 24 h %'},{k:'sentback_pct',l:'Sent back %'}];
+const SCOLS=[{k:'jc',l:'Job card',left:1},{k:'reg',l:'Bike',left:1},{k:'hub',l:'Hub',left:1},{k:'tech',l:'Technician',left:1},{k:'typ',l:'Type',left:1},{k:'stage',l:'Stage',left:1},{k:'opened',l:'Created'},{k:'age_min',l:'Open for'}];
+function tab(t,keep){
+  TAB=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  if(!keep)SORT={k:t==='tech'?'jcs':t==='hub'?'jcs':'age_min',dir:-1};
+  if(t==='tech')techTable();else if(t==='hub')hubTable();else stuckTable();
+}
+function head(cols){$('th').innerHTML=(TAB==='tech'?'<th>#</th>':'')+cols.map(c=>`<th class="${c.left?'l':''}" onclick="sortBy('${c.k}')">${c.l}${SORT.k===c.k?(SORT.dir>0?' ▲':' ▼'):''}</th>`).join('')}
+function sorted(a){const s=SORT;return [...a].sort((x,y)=>{const u=x[s.k],v=y[s.k];if(typeof u==='string'||typeof v==='string')return s.dir*String(u||'').localeCompare(String(v||''));return s.dir*((u==null?-1e9:u)-(v==null?-1e9:v))})}
+function sortBy(k){SORT=SORT.k===k?{k,dir:-SORT.dir}:{k,dir:['tech','hub','city','typ','stage','reg','jc','sig'].includes(k)?1:-1};tab(TAB,true)}
+function techTable(){
+  const R=sorted(window._R);head(TCOLS);$('tabnote').textContent=R.length+' technicians · click one to see their job cards';
+  const jm=med(R.map(r=>r.jpd)),tm=med(R.map(r=>r.med_tat_min));
+  const cl=(v,m,lowGood)=>{if(v==null||m==null||!m)return '';const r=v/m;if(lowGood)return r>1.3?'lo':r<0.75?'hi':'';return r>1.3?'hi':r<0.75?'lo':''};
+  $('tb').innerHTML=R.length?R.map((r,i)=>`<tr class="row" onclick='drill(${JSON.stringify(r.tech).replace(/'/g,"&#39;")},${JSON.stringify(r.hub).replace(/'/g,"&#39;")})'>
+    <td class="rk">${i+1}</td><td class="l"><b>${esc(r.tech)}</b></td><td class="l">${esc(r.hub)}</td><td class="l"><span class="pill ${SIG[r.sig][1]}">${SIG[r.sig][0]}</span></td>
+    <td>${r.jcs}</td><td class="${cl(r.jpd,jm,false)}">${r.jpd.toFixed(1)}</td><td>${r.active_days}</td>
+    <td>${fmtMin(r.avg_tat_min)}</td><td class="${cl(r.med_tat_min,tm,true)}">${fmtMin(r.med_tat_min)}</td>
+    <td>${fmtMin(r.med_repair)}</td><td>${fmtMin(r.med_assign)}</td>
+    <td class="${r.ho_jcs>=5?cl(r.sbp,signals_ms,true):''}">${fp(r.sbp)}<span class="sub">${r.jcs_sentback}/${r.ho_jcs}</span></td>
+    <td>${fp(r.rejp)}<span class="sub">${r.ho_rej}/${r.ho_cycles}</span></td>
+    <td class="${r.fqf?'mid':''}">${r.fqf}</td><td>${fp(r.cbp)}<span class="sub">${r.comebacks}/${r.rr_matured}</span></td></tr>`).join(''):'<tr><td colspan="16" class="empty">No technicians match the filters.</td></tr>';
+  $('note').innerHTML='Signal compares each technician with the group median (needs at least 5 job cards that went to HO): <b>Star</b> = at or above median speed and at or below median send-backs; <b>Fast, check quality</b> = fast but send-backs 25% above median; <b>Careful but slow</b> = under 75% of median speed with normal send-backs; <b>Needs support</b> = slow and high send-backs. Time = created → closed (average ignores cards over 24 h). HO rejection % = send-backs ÷ (send-backs + approvals). Comeback = Intrip job card whose bike returned within 7 days, counted for cards closed at least 7 days ago. Source: job card lifecycle feed (in-house DMS hubs, from 26 Nov 2026).';
+}
+function hubTable(){
+  const H=sorted((OV.hub_stages||[]));head(HCOLS);$('tabnote').textContent=H.length+' hubs';
+  $('tb').innerHTML=H.map(h=>`<tr><td class="l"><b>${esc(h.hub)}</b></td><td class="l">${esc(h.city)}</td><td>${h.techs}</td><td>${h.jcs}</td><td>${h.per_tech_day==null?'–':(+h.per_tech_day).toFixed(1)}</td><td><b>${fmtMin(h.med_total)}</b></td><td>${fmtMin(h.assign)}</td><td>${fmtMin(h.inspect)}</td><td>${fmtMin(h.ho)}</td><td>${fmtMin(h.repair)}</td><td>${fmtMin(h.fiqc)}</td><td class="${h.over24_pct>25?'lo':''}">${fp(h.over24_pct==null?null:+h.over24_pct)}</td><td>${fp(h.sentback_pct==null?null:+h.sentback_pct)}</td></tr>`).join('')||'<tr><td colspan="16" class="empty">No data.</td></tr>';
+  $('note').textContent='Stage columns are medians in minutes; they will not add exactly to the median total. Per tech per day = job cards ÷ technicians ÷ days worked.';
+}
+function stuckTable(){
+  const S=sorted(OV.stuck||[]);head(SCOLS);$('tabnote').textContent=(OV.open_total||0)+' open · showing the '+S.length+' oldest over 24 h';
+  $('tb').innerHTML=S.map(x=>`<tr><td class="l">${esc(x.jc)}</td><td class="l"><b>${esc(x.reg)}</b></td><td class="l">${esc(x.hub)}</td><td class="l">${x.tech?esc(x.tech):'<span class="pill y">Unassigned</span>'}</td><td class="l">${esc(x.typ)}</td><td class="l">${esc(x.stage)}</td><td>${esc(x.opened)}</td><td class="lo">${fmtMin(x.age_min)}</td></tr>`).join('')||'<tr><td colspan="16" class="empty">Nothing open over 24 h.</td></tr>';
+  $('note').textContent='Open job cards that are still not closed and are older than 24 hours, oldest first. Unassigned means no technician has been set on the job card.';
+}
 async function drill(t,h){
   $('modal').style.display='flex';$('mt').textContent=t+' · '+h+' · '+PER.s+' to '+PER.e;
   $('mb').innerHTML='<div class="empty">Loading…</div>';
   try{
     const L=await rpc('get_technician_jcs',{p_tech:t,p_hub:h,p_start:PER.s,p_end:PER.e});
     if(!L.length){$('mb').innerHTML='<div class="empty">No job cards.</div>';return}
-    $('mb').innerHTML='<table><thead><tr><th class="l">Bike</th><th class="l">Type</th><th>Opened</th><th>Closed</th><th>Total</th><th>Assign</th><th>Inspect</th><th>Repair</th><th>FIQC</th><th>HO sent back</th><th>FIQC fails</th><th>Cost</th><th>Comeback ≤7d</th></tr></thead><tbody>'+L.map(x=>`<tr>
+    $('mb').innerHTML='<table><thead><tr><th class="l">Bike</th><th class="l">Type</th><th>Created</th><th>Closed</th><th>Total</th><th>Assign</th><th>Inspect</th><th>Repair</th><th>FIQC</th><th>HO sent back</th><th>FIQC fails</th><th>Cost</th><th>Comeback ≤7d</th></tr></thead><tbody>'+L.map(x=>`<tr>
       <td class="l"><b>${esc(x.reg)}</b></td><td class="l">${esc(x.typ)}</td><td>${esc(x.opened)}</td><td>${esc(x.closed)}</td>
       <td class="${x.tat_min>1440?'lo':''}">${fmtMin(x.tat_min)}</td><td>${fmtMin(x.assign_min)}</td><td>${fmtMin(x.inspect_min)}</td><td>${fmtMin(x.repair_min)}</td><td>${fmtMin(x.fiqc_min)}</td>
       <td>${x.ho_rej?`<span class="pill y">${x.ho_rej}</span>`:'–'}</td><td>${x.fiqc_fails?`<span class="pill y">${x.fiqc_fails}</span>`:'–'}</td><td>${x.cost?'₹'+Math.round(x.cost).toLocaleString('en-IN'):'–'}</td>
@@ -172,10 +278,10 @@ async function drill(t,h){
 function closeM(){$('modal').style.display='none'}
 function csv(){
   if(!window._R||!window._R.length)return;
-  const h=['Technician','Hub','City','Job cards','Active days','Per active day','Avg time (min)','Median time (min)','Intrip RR matured','Comebacks','Comeback %','HO cycles','HO sent back','HO rejection %','First-pass %','Repair median (min)','Assign wait median (min)','Inspection median (min)','FIQC fails','Intrip','Submission','Manual'];
-  const L=window._R.map(r=>[r.tech,r.hub,r.city,r.jcs,r.active_days,r.jpd.toFixed(2),r.avg_tat_min,r.med_tat_min,r.rr_matured,r.comebacks,r.cbp==null?'':r.cbp.toFixed(1),r.ho_cycles,r.ho_rej,r.rejp==null?'':r.rejp.toFixed(1),r.fpp==null?'':r.fpp.toFixed(1),r.med_repair,r.med_assign,r.med_inspect,r.fiqc_fails,r.n_intrip,r.n_sub,r.n_man]);
+  const h=['Technician','Hub','City','Signal','Job cards','Active days','Per active day','Avg time (min)','Median time (min)','Repair median (min)','Assign wait median (min)','Inspection median (min)','HO job cards','Sent back by HO','HO send-backs','HO rejection %','First-pass %','FIQC fails','Intrip matured','Comebacks','Comeback %','Intrip','Submission','Manual'];
+  const L=window._R.map(r=>[r.tech,r.hub,r.city,SIG[r.sig][0],r.jcs,r.active_days,r.jpd.toFixed(2),r.avg_tat_min,r.med_tat_min,r.med_repair,r.med_assign,r.med_inspect,r.ho_jcs,r.jcs_sentback,r.ho_rej,r.rejp==null?'':r.rejp.toFixed(1),r.fpp==null?'':r.fpp.toFixed(1),r.fiqc_fails,r.rr_matured,r.comebacks,r.cbp==null?'':r.cbp.toFixed(1),r.n_intrip,r.n_sub,r.n_man]);
   const t=[h,...L].map(a=>a.map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(',')).join('\n');
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='technician_scorecard_'+PER.s+'_'+PER.e+'.csv';a.click();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='technician_productivity_'+PER.s+'_'+PER.e+'.csv';a.click();
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
 quick(30);
