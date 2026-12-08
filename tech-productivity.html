@@ -64,7 +64,7 @@ tbody tr:hover td{background:#eef4ff}tr.row{cursor:pointer}
 <div class="psub" id="sub">Throughput, speed and quality of every technician — and where the repair time goes.</div>
 
 <div class="bar">
-  <div class="f"><label>Period</label><div class="seg" id="seg"><button data-d="7" onclick="quick(7)">7 days</button><button data-d="14" onclick="quick(14)">14 days</button><button data-d="30" class="on" onclick="quick(30)">30 days</button></div></div>
+  <div class="f"><label>Period</label><div class="seg" id="seg"><button data-d="1" class="on" onclick="quick(1)">Yesterday</button><button data-d="7" onclick="quick(7)">7 days</button><button data-d="14" onclick="quick(14)">14 days</button><button data-d="30" onclick="quick(30)">30 days</button></div></div>
   <div class="f"><label>From</label><input type="date" id="from" onchange="customRange()"></div>
   <div class="f"><label>To</label><input type="date" id="to" onchange="customRange()"></div>
   <div class="f"><label>City</label><select id="city" onchange="cityChanged()"><option value="">All cities</option></select></div>
@@ -117,7 +117,7 @@ async function rpc(fn,body){
   if(!r.ok){let t='';try{t=(await r.json()).message}catch(e){}throw new Error(t||('HTTP '+r.status))}
   return r.json();
 }
-function quick(n){const t=new Date();$('to').value=iso(t);$('from').value=addDays(iso(t),-(n-1));document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',+b.dataset.d===n));load()}
+function quick(n){const t=new Date();if(n===1){const y=addDays(iso(t),-1);$('to').value=y;$('from').value=y}else{$('to').value=iso(t);$('from').value=addDays(iso(t),-(n-1))}document.querySelectorAll('#seg button').forEach(b=>b.classList.toggle('on',+b.dataset.d===n));load()}
 function customRange(){document.querySelectorAll('#seg button').forEach(b=>b.classList.remove('on'));load()}
 function cityChanged(){fillHubs();load()}
 function fillHubs(){const c=$('city').value,hv=$('hub').value;const hs=HUBS.filter(h=>!c||h.city===c).map(h=>h.hub);$('hub').innerHTML='<option value="">All hubs</option>'+hs.map(h=>`<option>${esc(h)}</option>`).join('');$('hub').value=hs.includes(hv)?hv:''}
@@ -301,5 +301,5 @@ function csv(){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='technician_productivity_'+PER.s+'_'+PER.e+'.csv';a.click();
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeM()});
-quick(30);
+quick(1);
 </script></body></html>
