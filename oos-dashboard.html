@@ -3026,7 +3026,7 @@ function ddFleetCols(status) {
   var add = function (h, num, html, csv) { cols.push({ h: h, num: num, html: html, csv: csv }); };
   var plain = function (f) { return function (r) { var v = f(r); return '<td>' + (v == null || v === '' ? '\u2014' : ddEsc(v)) + '</td>'; }; };
   var numc = function (f, cls) { return function (r) { var v = f(r), c = cls ? cls(v) : ''; return '<td class="num' + (c ? ' ' + c : '') + '">' + (v == null ? '\u2014' : Number(v).toLocaleString('en-IN')) + '</td>'; }; };
-  var dt = function (iso) { return iso ? fmtDateTime(iso) : null; };
+  var dt = function (iso, oos) { return iso ? (oos ? fmtDateTimeIst(iso) : fmtDateTime(iso)) : null; };
   var sinceOf = function (r) { return r.status === 'OOS' ? r.latest_oos_date : (r.status === 'RFD' ? r.rfd_since : null); };
   var daysOf = function (r) { return r.status === 'OOS' ? (r.oos_age != null ? r.oos_age : null) : (r.status === 'RFD' ? ddDaysSince(r.rfd_since) : null); };
   var aged = function (v) { return v != null && v > 7 ? 'dd-age-high' : ''; };
@@ -3043,7 +3043,7 @@ function ddFleetCols(status) {
     add('Days RFD', true, numc(function (r) { return ddDaysSince(r.rfd_since); }, aged), function (r) { return ddDaysSince(r.rfd_since); });
   }
   if (all) {
-    add('Since', false, plain(function (r) { return dt(sinceOf(r)); }), function (r) { return dt(sinceOf(r)); });
+    add('Since', false, plain(function (r) { return dt(sinceOf(r), r.status === 'OOS'); }), function (r) { return dt(sinceOf(r), r.status === 'OOS'); });
     add('Days in Status', true, numc(daysOf, aged), daysOf);
     add('Repair Category', false, plain(function (r) { return r.repair_category; }), function (r) { return r.repair_category; });
   }
@@ -3077,7 +3077,7 @@ function renderDDTable(rows) {
   let html = '<thead><tr><th>Reg No</th><th>Hub</th><th>City</th><th>Model</th><th>Status</th><th>Repair Category</th><th class="num">Days OOS</th><th class="num">Est. Labour Hrs</th><th>Since</th><th>Department</th><th>PO Number / Category</th><th>Remarks</th><th>Action</th></tr></thead><tbody>';
   rows.forEach(r => {
     const ageCls = (r.oos_age || 0) > 7 ? 'num dd-age-high' : 'num';
-    const since = r.latest_oos_date ? fmtDateTime(r.latest_oos_date) : '—';
+    const since = r.latest_oos_date ? fmtDateTimeIst(r.latest_oos_date) : '—';
     const labourHrs = r.total_labour_hrs;
     html += `<tr data-reg="${(r.reg_number||'').replace(/"/g,'&quot;')}" data-since="${(r.latest_oos_date||'').replace(/"/g,'&quot;')}">
       <td style="font-weight:600">${r.reg_number || '—'}</td>
@@ -3127,7 +3127,7 @@ function exportOOSDrilldownCSV() {
     const status = r.status || (r.oos_age != null ? 'OOS' : '');
     return [
       r.reg_number, r.hub_name, r.city, r.model_name, status, r.repair_category,
-      r.oos_age, labourHrs != null ? Number(labourHrs).toFixed(1) : '', r.latest_oos_date ? fmtDateTime(r.latest_oos_date) : '', department, poCategory, remark
+      r.oos_age, labourHrs != null ? Number(labourHrs).toFixed(1) : '', r.latest_oos_date ? fmtDateTimeIst(r.latest_oos_date) : '', department, poCategory, remark
     ];
   });
   downloadCSV('oos_drilldown_' + DD_CURRENT_TITLE.replace(/[^\w]+/g, '_') + '.csv', header, rows);
@@ -3737,6 +3737,15 @@ function typeClass(t) {
 function fmtTime(ts) {
   if (!ts) return '—';
   return new Date(ts).toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit', hour12:true });
+}
+// latest_oos_date / rfd_since are already IST wall-clock stored with a +00 label: do not shift again
+function fmtDateTimeIst(ts) {
+  if (!ts) return '—';
+  var d = new Date(ts);
+  var mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()];
+  var h = d.getUTCHours(), mn = d.getUTCMinutes();
+  var ampm = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12;
+  return d.getUTCDate() + ' ' + mon + ' ' + h + ':' + String(mn).padStart(2,'0') + ' ' + ampm;
 }
 function fmtDateTime(ts) {
   if (!ts) return '—';
