@@ -449,12 +449,15 @@ if(/[?&]embed=1/.test(location.search)){document.write('<style>nav.sidebar,#side
         <div class="card-hd"><h2>Km Between Changes: Spread by Part</h2><span class="sub" id="spr-sub">—</span>
           <div style="display:flex;gap:6px;margin-left:auto"><button class="btn-export" onclick="exportSprCSV()"><i class="ti ti-table-export"></i> CSV</button></div></div>
         <div class="tbl-filter-bar">
+          <div class="fg"><label>Replaced month</label><select id="spr-month" onchange="loadSpr()"></select></div>
+          <div class="fg"><label>City</label><select id="spr-city" onchange="loadSpr()"><option value="">All cities</option><option>Bangalore</option><option>NCR</option><option>Hyderabad</option><option>Mumbai</option></select></div>
+          <div class="fg"><label>Deployed Year</label><select id="spr-year" onchange="loadSpr()"><option value="">Any year</option><option value="2025">2025</option><option value="2026">2026</option></select></div>
           <div class="fg"><label>Part</label><select id="spr-part" onchange="renderSpr()"></select></div>
           <div class="fg"><label>Min. changes per part</label><select id="spr-min" onchange="renderSpr()"><option value="2">2+</option><option value="5" selected>5+</option><option value="10">10+</option><option value="30">30+</option></select></div>
           <div class="fg"><label>Km scale</label><div class="seg" id="spr-scale"><button class="on" data-v="lin" onclick="setSprScale(this)">Linear</button><button data-v="log" onclick="setSprScale(this)">Log</button></div></div>
           <div class="fg"><label>Sort rows by</label><select id="spr-sort" onchange="renderSpr()"><option value="med">Median km</option><option value="cv">CV (spread)</option><option value="n">Number of changes</option></select></div>
         </div>
-        <div style="font-size:11px;color:var(--muted,#64748b);padding:0 16px 8px">Uses the same Replaced month, City and Deployed Year filters as <b>Km Since Last Change</b> above. Every dot is one replacement (km since the previous change of the same part on the same bike; first changes and odometer errors are left out). The shaded band is the middle half of the dots (25th to 75th percentile) and the black line is the median. <b>CV</b> (coefficient of variation) = standard deviation ÷ average km: the lower it is, the more the part lasts a similar km every time. A CV near <b>0.58</b> is what a perfectly even spread (any km equally likely) gives; clearly below 0.58 means changes cluster around a typical life, above it means a long tail of very early or very late changes.</div>
+        <div style="font-size:11px;color:var(--muted,#64748b);padding:0 16px 8px">Choose one month, the last 3 or 6 months, or all months since January 2026, plus city and deployed year (these filters are separate from the table above). Every dot is one replacement (km since the previous change of the same part on the same bike; first changes and odometer errors are left out). The shaded band is the middle half of the dots (25th to 75th percentile) and the black line is the median. <b>CV</b> (coefficient of variation) = standard deviation ÷ average km: the lower it is, the more the part lasts a similar km every time. A CV near <b>0.58</b> is what a perfectly even spread (any km equally likely) gives; clearly below 0.58 means changes cluster around a typical life, above it means a long tail of very early or very late changes.</div>
         <div style="padding:0 16px 8px"><div id="spr-chartwrap" style="position:relative;height:340px"><canvas id="spr-chart"></canvas></div><div id="spr-note" style="font-size:11px;color:var(--muted,#64748b);margin-top:4px"></div></div>
         <div class="tbl-wrap"><div id="spr-body"><div class="loading-state" style="padding:20px"><div class="spin" style="width:14px;height:14px;margin:0 auto"></div></div></div></div>
       </div>
@@ -1218,7 +1221,7 @@ async function loadKmb() {
   if (!KMB.data) { body.innerHTML = '<div class="empty-state" style="padding:20px">No data for this month yet.</div>'; return; }
   const d = KMB.data.data_as_of; document.getElementById('kmb-updated').textContent = d ? 'Data as of ' + new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
   renderKmb();
-  loadSpr();
+  if (!SPR.ticket) loadSpr();   // the spread card has its own filters; load it once with the first table
 }
 // Total row (10 Nov 2026): column totals across all parts; each number opens the raw list for all parts in that band.
 function kmbTotalRow(rows) {
@@ -1263,17 +1266,32 @@ async function openKmb(part, b) {
 // ── Spread of km between changes (8 Dec 2026) ──
 const SPR = { rows: null, key: null, scale: 'lin', chart: null, stats: [], loading: false };
 function setSprScale(btn) { document.querySelectorAll('#spr-scale button').forEach(b => b.classList.toggle('on', b === btn)); SPR.scale = btn.dataset.v; renderSpr(); }
+function sprInitMonths() {
+  const sel = document.getElementById('spr-month'); if (!sel || sel.options.length) return;
+  const now = new Date(Date.now() + 5.5 * 3600e3); const out = ['<option value="L3" selected>Last 3 months (incl. this month)</option>', '<option value="L6">Last 6 months</option>', '<option value="ALL">All months (since Jan 2026)</option>'];
+  for (let i = 0; i < 12; i++) { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)); if (d < new Date(Date.UTC(2026, 0, 1))) break;
+    out.push(`<option value="${d.toISOString().slice(0, 7)}">${d.toLocaleString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' })}${i === 0 ? ' (so far)' : ''}</option>`); }
+  sel.innerHTML = out.join('');
+}
+function sprMonths(v) {
+  if (!/^(L3|L6|ALL)$/.test(v)) return [v];
+  const now = new Date(Date.now() + 5.5 * 3600e3), n = v === 'L3' ? 3 : v === 'L6' ? 6 : 12, out = [];
+  for (let i = 0; i < n; i++) { const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1)); if (d < new Date(Date.UTC(2026, 0, 1))) break; out.push(d.toISOString().slice(0, 7)); }
+  return out;
+}
 async function loadSpr() {
-  const month = document.getElementById('kmb-month').value, city = document.getElementById('top-city').value || null, yr = document.getElementById('kmb-year').value || null;
-  const key = [month, city, yr].join('|'); if (SPR.key === key && SPR.rows) { renderSpr(); return; }
+  sprInitMonths();
+  const mv = document.getElementById('spr-month').value, city = document.getElementById('spr-city').value || null, yr = document.getElementById('spr-year').value || null;
+  const key = [mv, city, yr].join('|'); if (SPR.key === key && SPR.rows) { renderSpr(); return; }
   SPR.rows = null; SPR.key = null;
   const body = document.getElementById('spr-body'); if (!body) return;
   body.innerHTML = '<div class="loading-state" style="padding:20px"><div class="spin" style="width:14px;height:14px;margin:0 auto"></div></div>';
   document.getElementById('spr-note').textContent = '';
-  try { const L = await rpcU('wear_tear_km_spread', { p_month: month, p_city: city, p_deploy_year: yr });
-    if (document.getElementById('kmb-month').value !== month) return;
-    SPR.rows = (L || []).filter(x => x.km != null && x.cls !== 'first' && x.cls !== 'odo' && +x.km > 0); SPR.key = key; }
-  catch (e) { body.innerHTML = `<div class="error-msg">Could not load (${e.message}). Refresh the page.</div>`; return; }
+  const ticket = SPR.ticket = (SPR.ticket || 0) + 1;
+  try { const parts = await Promise.all(sprMonths(mv).map(m => rpcU('wear_tear_km_spread', { p_month: m, p_city: city, p_deploy_year: yr })));
+    if (ticket !== SPR.ticket) return;
+    SPR.rows = parts.flatMap(L => L || []).filter(x => x.km != null && x.cls !== 'first' && x.cls !== 'odo' && +x.km > 0); SPR.key = key; }
+  catch (e) { if (ticket === SPR.ticket) body.innerHTML = `<div class="error-msg">Could not load (${e.message}). Refresh the page.</div>`; return; }
   const sel = document.getElementById('spr-part'), cur = sel.value, names = [...new Set(SPR.rows.map(x => x.part))].sort((a, b) => (KMB_NAME[a] || a).localeCompare(KMB_NAME[b] || b));
   sel.innerHTML = '<option value="">All parts</option>' + names.map(n => `<option value="${String(n).replace(/"/g, '&quot;')}">${KMB_NAME[n] || n}</option>`).join('');
   if (names.includes(cur)) sel.value = cur;
@@ -1318,7 +1336,7 @@ function renderSpr() {
 }
 function exportSprCSV() {
   const L = SPR.rows || []; if (!L.length) return;
-  kmbDownload(`km-between-changes-${document.getElementById('kmb-month').value}.csv`, [['Part', 'Bike', 'City', 'Hub', 'Technician', 'Replaced', 'JC', 'Odometer', 'Previous change', 'Previous odometer', 'Km since last change'], ...L.map(x => [KMB_NAME[x.part] || x.part, x.reg, x.city, x.hub, x.technician, x.date, x.jc, x.odo, x.prev_date, x.prev_odo, x.km])]);
+  kmbDownload(`km-between-changes-${document.getElementById('spr-month').value}.csv`, [['Part', 'Bike', 'City', 'Hub', 'Technician', 'Replaced', 'JC', 'Odometer', 'Previous change', 'Previous odometer', 'Km since last change'], ...L.map(x => [KMB_NAME[x.part] || x.part, x.reg, x.city, x.hub, x.technician, x.date, x.jc, x.odo, x.prev_date, x.prev_odo, x.km])]);
 }
 function kmbDownload(name, rows) {
   const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
