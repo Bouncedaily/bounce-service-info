@@ -49,6 +49,11 @@ td.s-on{background:#dcfce7;color:#14532d;font-weight:700}td.s-watch{background:#
 .rc-sum{font-size:14px;line-height:1.55;margin:0 0 16px}.rc-sum b.r{color:#dc2626}
 .rc-lb{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11.5px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:7px 12px;margin:-4px 0 16px}
 .rc-lb b{color:#0f172a}
+.rk{display:inline-flex;align-items:center;gap:10px;border-radius:12px;padding:6px 14px 6px 10px;border:2px solid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rk-n{font-size:34px;font-weight:900;line-height:1;letter-spacing:-.02em}
+.rk-t{font-size:11px;line-height:1.35;font-weight:600}.rk-t b{font-size:12px;text-transform:uppercase;letter-spacing:.04em;display:block}
+.rk-g{background:#dcfce7;border-color:#16a34a;color:#14532d}.rk-a{background:#fef3c7;border-color:#d97706;color:#78350f}.rk-r{background:#fee2e2;border-color:#dc2626;color:#7f1d1d}
+.rkp{display:inline-block;min-width:42px;padding:3px 9px;border-radius:8px;font-size:16px;font-weight:900;border:1.5px solid}
 .rc-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}
 .tile{border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;position:relative;min-height:128px}
 .tile .tl{font-size:10.5px;letter-spacing:.06em;color:#475569;text-transform:uppercase;font-weight:700;padding-right:70px;line-height:1.35}
@@ -85,6 +90,7 @@ table.at td.f{border-bottom:1px dashed #94a3b8}
 @media (max-width:560px){.rc-tiles{grid-template-columns:1fr}.rc-sec,.rc-act{overflow-x:auto}table.rt{min-width:520px}.rc-hd h2{font-size:22px}}
 @media print{
   @page{size:A4 portrait;margin:11mm}
+  .rk-n{font-size:28px}
   html,body{background:#fff;height:auto;overflow:visible;font-size:11px}
   .wrap{padding:0}h1,.psub,.bar,.tabs,#msg,.banner,.noprint,#tab-ov{display:none!important}
   #tab-card{display:block!important}
@@ -192,7 +198,7 @@ function renderOverview(){
   var head='<thead><tr><th class="l" onclick="sortBy(\'hub\')">Hub</th><th onclick="sortBy(\'crank\')">Report card rank<span class="tg">against the targets</span></th><th onclick="sortBy(\'rank\')">Leaderboard rank<span class="tg">different measures</span></th>'+M.map(function(m){return '<th onclick="sortBy(\''+m.k+'\')">'+esc(m.col)+'<span class="tg">'+esc(tgt(m.k))+'</span></th>';}).join('')+'<th onclick="sortBy(\'sq\')">T2+T3 RR rate<span class="tg">not scored</span></th><th onclick="sortBy(\'count\')">On track<span class="tg">of the measures with data</span></th></tr></thead>';
   var rows=hubs.map(function(x){ var h=x.h;
     var cells=M.map(function(m){ var v=num(h.v&&h.v[m.k]), s=h.s&&h.s[m.k]; return '<td class="s-'+(s||'na')+'">'+(v==null?'—':f1(v,m.dec)+m.suf)+'</td>'; }).join('');
-    return '<tr class="hr" onclick="openHub(\''+esc(h.hub).replace(/\'/g,'\\\'')+'\')"><td class="l"><div class="hn">'+esc(h.hub)+'</div><div class="cs">'+esc(h.city)+'</div></td><td>'+(function(){ var r=CR[h.hub]; return r&&r.rank?'<b>#'+r.rank+'</b> <span class="cs">of '+r.n+'</span><div class="cs">score '+Math.round(r.score)+'</div>':'<span class="dim">—</span>'; })()+'</td><td>'+(h.rank==null?'<span class="dim">—</span>':'#'+h.rank+' <span class="cs">of '+(OV.hubs.filter(function(y){return y.rank!=null;}).length)+'</span>')+'</td>'+cells+'<td class="s-na">'+(function(){ var q=sqOf(h.hub); return q?f1(q.pct,1)+'%':'—'; })()+'</td><td class="cnt">'+(x.total?x.count+' / '+x.total:'—')+'</td></tr>'; }).join('');
+    return '<tr class="hr" onclick="openHub(\''+esc(h.hub).replace(/\'/g,'\\\'')+'\')"><td class="l"><div class="hn">'+esc(h.hub)+'</div><div class="cs">'+esc(h.city)+'</div></td><td>'+(function(){ var r=CR[h.hub]; return r&&r.rank?'<span class="rkp '+rkCls(r)+'">#'+r.rank+'</span> <span class="cs">of '+r.n+'</span><div class="cs">score '+Math.round(r.score)+'</div>':'<span class="dim">—</span>'; })()+'</td><td>'+(h.rank==null?'<span class="dim">—</span>':'#'+h.rank+' <span class="cs">of '+(OV.hubs.filter(function(y){return y.rank!=null;}).length)+'</span>')+'</td>'+cells+'<td class="s-na">'+(function(){ var q=sqOf(h.hub); return q?f1(q.pct,1)+'%':'—'; })()+'</td><td class="cnt">'+(x.total?x.count+' / '+x.total:'—')+'</td></tr>'; }).join('');
   document.getElementById('ov').innerHTML=head+'<tbody>'+rows+'</tbody>';
 }
 // Report card rank: every measure is scored by closeness to its target (100 = at or better than target), averaged over the measures with data (at least 3)
@@ -210,6 +216,7 @@ function computeCR(){
 }
 function sqOf(hub){ return SQ&&SQ.hubs&&SQ.hubs[hub]?SQ.hubs[hub]:null; }
 function sqPool(city){ if(!SQ||!SQ.hubs||!OV) return null; var b=0,q=0; (OV.hubs||[]).forEach(function(h){ var x=sqOf(h.hub); if((!city||h.city===city)&&x&&x.bikes){ b+=Number(x.bikes); q+=x.t2+x.t3; } }); return b?100*q/b:null; }
+function rkCls(r){ if(!r||!r.rank) return ''; var f=r.rank/r.n; return f<=1/3?'rk-g':(f>2/3?'rk-r':'rk-a'); }
 function sortBy(k){ if(SORT.k===k) SORT.dir=-SORT.dir; else { SORT.k=k; SORT.dir=-1; } renderOverview(); }
 function openHub(h){ document.getElementById('hub').value=h; showTab('card'); window.scrollTo(0,0); }
 // ---------- one card ----------
@@ -239,7 +246,6 @@ function renderCard(c){
   var ty=num(c.tyre&&c.tyre.pct); if(ty!=null&&mt.tyre_pct&&mt.tyre_pct.status==='off') line+=(ty<50?'The tyre pressure photo SOP is still not being followed. ':'Tyre pressure adherence is below target. ');
   line+='Please return your committed actions by <b class="r">'+esc(due)+'</b>.';
   var lbq=c.leaderboard||{}, cr=CR[c.hub]; var lbp=[];
-  if(cr&&cr.rank) lbp.push('<span>Report card rank: <b>#'+cr.rank+' of '+cr.n+'</b> · score '+Math.round(cr.score)+'</span>');
   if(lbq.rank) lbp.push('<span>Hub Leaderboard (different measures): <b>#'+lbq.rank+' of '+lbq.ranked_hubs+'</b></span><span><b>'+esc(lbq.tier||'')+'</b> · score '+f1(lbq.overall,0)+'</span>');
   if(lbq.rank&&num(c.oos.pct_48h)!=null) lbp.push('<span>OOS repairs within 48h: <b>'+f1(c.oos.pct_48h,1)+'%</b></span>');
   if(lbq.rank&&num(c.oos.clearing)!=null) lbp.push('<span>OOS clearing rate: <b>'+f1(c.oos.clearing,1)+'%</b></span>');
@@ -256,7 +262,7 @@ function renderCard(c){
   var dpct=ty2.sides>0?Math.round(100*ty2.defaulters/ty2.sides):null;
   var t4=tile('tyre_pct','<div class="tv">'+f1(ty2.pct)+'%'+(ty2.sides?' <small>· '+nf(ty2.matches)+' of '+nf(ty2.sides)+'</small>':'')+'</div><div class="tt">'+esc(tgtLong(c,'tyre_pct'))+' <span>· '+esc(cmp(c,'tyre_pct','network'))+'</span></div><div class="tx">'+(dpct!=null?dpct+'% defaulters (to '+dmon(ty2.reviewed_through||p.to)+') · '+inr(ty2.penalty)+' penalty':'no tyre photos reviewed')+'</div>');
   var t5=tile('prod_per_day','<div class="tv">'+f1(pr.per_day)+' <small>repairs/tech/day</small></div><div class="tt">'+esc(tgtLong(c,'prod_per_day'))+' <span>· '+esc(cmp(c,'prod_per_day','city'))+'</span></div><div class="tx">'+nf(pr.repairs)+' repairs · '+nf(pr.techs)+' techs · '+f1(pr.hrs_day,1)+' labour hrs/day</div>');
-  var t6=tile('audit_score','<div class="tv">'+(au.score==null?'—':f1(au.score,0))+' <small>/ 100</small></div><div class="tt">'+esc(tgtLong(c,'audit_score'))+' <span>· '+esc(cmp(c,'audit_score','network'))+'</span></div><div class="tx">'+(au.score==null?'no audit yet':esc(au.rating||'')+' · '+esc(au.risk||'')+' risk · '+nf(au.capa_open)+' CAPAs open, '+nf(au.capa_closed)+' closed<br>audited '+fmtD(au.date))+'</div>');
+  var t6=tile('audit_score','<div class="tv">'+(au.score==null?'—':f1(au.score,0))+' <small>/ 100</small></div><div class="tt">'+esc(tgtLong(c,'audit_score'))+' <span>· '+esc(cmp(c,'audit_score','network'))+'</span></div><div class="tx">'+(au.score==null?'No audit done this month':esc(au.rating||'')+' · '+esc(au.risk||'')+' risk · '+nf(au.capa_open)+' CAPAs open, '+nf(au.capa_closed)+' closed<br>audited '+fmtD(au.date))+'</div>');
   var t7=tile('refurb_pct','<div class="tv">'+f1(rf.pct)+'% <small>realised</small></div><div class="tt">'+esc(tgtLong(c,'refurb_pct'))+' <span>· '+esc(cmp(c,'refurb_pct','city'))+'</span></div><div class="tx">'+(rf.possible?inr(rf.saved)+' saved of '+inr(rf.possible)+' possible · '+inr(rf.missed)+' missed (estimate)':'no refurb-eligible parts fitted')+'</div>');
   var fams=(rf.families||[]).filter(function(f){return (f.refurb||0)+(f.new||0)>0;});
   var missTxt=fams.length?fams.map(function(f){ var r=f.refurb||0, n=f.new||0; if(!n) return esc(f.family)+': '+r+' refurb ✓'; if(r>0&&r/(r+n)>=.9) return esc(f.family)+': '+r+' of '+(r+n)+' refurb ✓'; return esc(f.family)+': '+(r>0&&n<=r?r+' of '+(r+n)+' refurb':r+' refurb vs '+n+' new'); }).join(' · '):'no refurb-eligible parts fitted';
@@ -271,7 +277,7 @@ function renderCard(c){
     :'<div class="rc-sec"><h3>2 · Service quality (T2 + T3)</h3><p class="dim">T2 and T3 counts from the Bounce RRR dashboard are not loaded for this month yet.</p></div>';
   // section 3 and 4: people
   var minn=10, people={};
-  (cs.agents||[]).forEach(function(a){ var k=String(a.agent||'').trim().toLowerCase(); people[k]=people[k]||{name:String(a.agent).trim()}; people[k].csat=a.pct; people[k].n=a.n; });
+  (cs.n==null?[]:(cs.agents||[])).forEach(function(a){ var k=String(a.agent||'').trim().toLowerCase(); people[k]=people[k]||{name:String(a.agent).trim()}; people[k].csat=a.pct; people[k].n=a.n; });
   (ty2.people||[]).forEach(function(t){ var k=String(t.person||'').trim().toLowerCase(); if(!k) return; people[k]=people[k]||{name:String(t.person).trim()}; people[k].def=t.defaulters; people[k].sides=t.sides; people[k].pen=t.penalty; });
   var plist=Object.keys(people).map(function(k){return people[k];}).filter(function(x){return (x.n||0)>=5||(x.sides||0)>0;}).sort(function(a,b){return ((b.def||0)-(a.def||0))||((b.n||0)-(a.n||0));}).slice(0,12);
   var cmatch=cs.total?'CSAT by agent uses the ratings matched to a job card ('+nf(cs.matched)+' of '+nf(cs.total)+'). ':'';
@@ -293,7 +299,7 @@ function renderCard(c){
   var act='<div class="rc-act"><h3>Actions for '+MONTHS[nxt.m-1]+' · to be filled by Service Manager and Hub Manager</h3><table class="rt at"><thead><tr><th>Metric</th><th>Suggested action</th><th>Owner</th><th>Committed action</th><th>By when</th></tr></thead><tbody>'+(arows||'<tr><td colspan="5" class="dim">Every measure is on track: keep going.</td></tr>')+'</tbody></table><div class="sig"><div>Service Manager · sign &amp; date</div><div>Hub Manager · sign &amp; date</div><div>Service Head · reviewed</div></div></div>';
   var src='<div class="src">Sources: Service Info (Standup / OOS, Customer Feedback, Tyre pressure review, Technician Productivity, Hub Audit, Cost Savings) · Hub Leaderboard for OOS and rank · Bounce RRR dashboard for T2+T3 (not scored). Targets are proposed. Network = all hubs; '+esc(c.city)+' = '+esc(c.city)+' hubs; both pooled across hubs (not a simple average). CSAT = share of 4★ and 5★ customer feedback ratings (running repair and bike exchange). Refurb: possible = every refurb-eligible unit fitted (categories A, P, C) × the saving per refurbished unit in '+esc(c.city)+' this month; saved = OEM price minus the price billed; the rear rim is left out, as on the Cost Savings page. '+(c.published?'Published '+fmtD(c.published_at)+'.':'Live figures, generated '+new Date(c.generated_at).toLocaleString('en-IN')+'.')+'</div>';
   document.getElementById('card').innerHTML='<div class="rc"><div class="rc-top">Bounce · Service Operations · Monthly Hub Performance Report Card</div>'
-    +'<div class="rc-hd"><div><h2>'+esc(c.hub)+' Hub · '+mon+'</h2></div><div class="rc-meta">Period: '+dmon(p.from)+'–'+fmtD(p.to)+(p.in_progress?' (month in progress)':'')+'<br>For: Service Manager &amp; Hub Manager<br>From: Service Head · Data as of '+fmtD(p.to)+'</div></div>'
+    +'<div class="rc-hd"><div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap"><h2>'+esc(c.hub)+' Hub · '+mon+'</h2>'+(cr&&cr.rank?'<div class="rk '+rkCls(cr)+'"><div class="rk-n">#'+cr.rank+'</div><div class="rk-t"><b>Report card rank</b>of '+cr.n+' hubs · score '+Math.round(cr.score)+'</div></div>':'<div class="rk" style="border-color:#cbd5e1;color:#64748b"><div class="rk-t"><b>Report card rank</b>not ranked: fewer than 3 measures with data</div></div>')+'</div><div class="rc-meta">Period: '+dmon(p.from)+'–'+fmtD(p.to)+(p.in_progress?' (month in progress)':'')+'<br>For: Service Manager &amp; Hub Manager<br>From: Service Head · Data as of '+fmtD(p.to)+'</div></div>'
     +'<p class="rc-sum">'+line+'</p>'+lb+'<div class="rc-tiles">'+t1+t2+t3+t4+t5+t6+t7+t8+'</div>'
     +'<div class="rc-cols"><div>'+s1+s2+'</div><div>'+s3+'</div></div>'+s5+act+src+'</div>';
 }
