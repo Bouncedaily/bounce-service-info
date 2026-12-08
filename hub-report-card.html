@@ -136,6 +136,9 @@ table.at td.f{border-bottom:1px dashed #94a3b8}
 const SB='https://fuslpeyhpmofzijrotkb.supabase.co';
 const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ1c2xwZXlocG1vZnppanJvdGtiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg3NDg0NDgsImV4cCI6MjA5NDMyNDQ0OH0.IGtWV-bus0Tc1i3z7hWuFZEda06q8L31YyBgiOFujbs';
 var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+// cities with no refurb programme: refurb is not applicable there and is not scored (also set in report_card_settings.refurb_na_cities)
+var REFURB_NA=['Hyderabad'];
+function naFix(V){ if(!V) return; (V.hubs||[]).forEach(function(h){ if(REFURB_NA.indexOf(h.city)>=0){ if(h.v) h.v.refurb_pct=null; if(h.s) h.s.refurb_pct=null; } }); if(V.city) REFURB_NA.forEach(function(c){ if(V.city[c]) V.city[c].refurb_pct=null; }); }
 var SQ=null, EX=null, SUMS={}, MONTH_LIST=[], OV=null, CARD={}, CR={}, TAB='ov', SORT={k:'crank',dir:-1};
 // the six measures that have data today (service quality T2+T3 follows once its definition is in)
 var M=[{k:'oos_pct',lbl:'AVG OOS',col:'OOS %',dec:1,suf:'%'},{k:'csat_pct',lbl:'CSAT (4★+5★)',col:'CSAT',dec:1,suf:'%'},{k:'tyre_pct',lbl:'TYRE PRESSURE ADHERENCE',col:'Tyre pressure',dec:1,suf:'%'},{k:'prod_per_day',lbl:'TECHNICIAN PRODUCTIVITY',col:'Productivity',dec:1,suf:''},{k:'audit_score',lbl:'HUB AUDIT SCORE',col:'Hub audit',dec:0,suf:''},{k:'refurb_pct',lbl:'REFURB SAVING',col:'Refurb saving',dec:1,suf:'%'}];
@@ -170,7 +173,7 @@ async function init(){
 async function loadMonth(hubWanted, openCard){
   var ym=document.getElementById('month').value; document.getElementById('status').textContent='Loading…'; document.getElementById('msg').innerHTML='';
   try{
-    OV=await rpc('get_report_card_overview',{p_month:ym}); CARD={}; computeCR();
+    OV=await rpc('get_report_card_overview',{p_month:ym}); naFix(OV); CARD={}; computeCR();
     try{ SQ=await rpc('get_report_card_sq',{p_month:ym}); }catch(x){ SQ=null; }
     try{ EX=await rpc('get_report_card_extra',{p_month:ym}); }catch(x){ EX=null; }
     document.getElementById('main').style.display=''; document.getElementById('watchpct').textContent=OV.watch_pct==null?5:OV.watch_pct;
@@ -237,7 +240,7 @@ async function loadSummary(){
   var ym=document.getElementById('month').value, box=document.getElementById('sum');
   if(SUMS[ym]){ renderSummary(SUMS[ym]); return; }
   box.innerHTML='<div class="card"><div class="msg">Loading the network summary… (this month and last month)</div></div>';
-  try{ var s=await rpc('get_report_card_summary',{p_month:ym}); SUMS[ym]=s; if(document.getElementById('month').value===ym) renderSummary(s); }
+  try{ var s=await rpc('get_report_card_summary',{p_month:ym}); naFix(s.cur); naFix(s.prev); SUMS[ym]=s; if(document.getElementById('month').value===ym) renderSummary(s); }
   catch(e){ if(e.denied) return noAccess(); box.innerHTML='<div class="card"><div class="msg err">Could not load the summary ('+esc(e.message)+').</div></div>'; }
 }
 function scoreWith(h,tg){ var sc=[]; M.forEach(function(m){ var v=num(h.v&&h.v[m.k]), t=tg&&tg[m.k]; if(v==null||!t||t.target==null||Number(t.target)<=0) return; var T=Number(t.target), x; if(t.direction==='low') x=v<=T?100:(v>0?100*T/v:0); else x=v>=T?100:100*v/T; sc.push(Math.max(0,Math.min(100,x))); }); return sc.length>=3?sc.reduce(function(a,b){return a+b;},0)/sc.length:null; }
@@ -289,6 +292,7 @@ function pill(s){ var w={on:'On track',watch:'Watch',off:'Off track'}[s]; return
 function cmp(c,k,which){ var m=c.metrics&&c.metrics[k]; if(!m) return ''; var v=which==='city'?m.city:m.network; if(v==null) return ''; var mm=M.filter(function(x){return x.k===k;})[0]; return (which==='city'?c.city:'Network')+' '+f1(v,mm.dec)+mm.suf; }
 function renderCard(c){
   var p=c.period, mon=monthLabel(p.month), nxt=(function(){var y=+p.month.slice(0,4),m=+p.month.slice(5,7);m++;if(m>12){m=1;y++;}return {y:y,m:m};})(), due='12 '+MONTHS[nxt.m-1]+' '+nxt.y;
+  var refNA=REFURB_NA.indexOf(c.city)>=0; if(refNA&&c.metrics&&c.metrics.refurb_pct){ c.metrics.refurb_pct.value=null; c.metrics.refurb_pct.status=null; c.metrics.refurb_pct.prev=null; }
   var mt=c.metrics||{}, vals=M.map(function(m){return {m:m,v:num(mt[m.k]&&mt[m.k].value),s:mt[m.k]&&mt[m.k].status};}), withData=vals.filter(function(x){return x.s;}), off=withData.filter(function(x){return x.s==='off';}), watch=withData.filter(function(x){return x.s==='watch';});
   // headline
   var line=esc(c.hub)+' is ';
@@ -323,7 +327,8 @@ function renderCard(c){
   var t7=tile('refurb_pct','<div class="tv">'+f1(rf.pct)+'% <small>realised</small></div><div class="tt">'+esc(tgtLong(c,'refurb_pct'))+' <span>· '+esc(cmp(c,'refurb_pct','city'))+'</span></div><div class="tx">'+(rf.possible?inr(rf.saved)+' saved of '+inr(rf.possible)+' possible · '+inr(rf.missed)+' missed (estimate)':'no refurb-eligible parts fitted')+'</div>');
   var fams=(rf.families||[]).filter(function(f){return (f.refurb||0)+(f.new||0)>0;});
   var missTxt=fams.length?fams.map(function(f){ var r=f.refurb||0, n=f.new||0; if(!n) return esc(f.family)+': '+r+' refurb ✓'; if(r>0&&r/(r+n)>=.9) return esc(f.family)+': '+r+' of '+(r+n)+' refurb ✓'; return esc(f.family)+': '+(r>0&&n<=r?r+' of '+(r+n)+' refurb':r+' refurb vs '+n+' new'); }).join(' · '):'no refurb-eligible parts fitted';
-  var t8='<div class="tile miss"><div class="tl">WHERE REFURB WAS MISSED</div><div class="tx" style="margin-top:8px">'+missTxt+'</div></div>';
+  if(refNA) t7='<div class="tile pend"><div class="tl">REFURB SAVING</div><span class="pl na">Not applicable</span><div class="tv">—</div><div class="tx">No refurb programme in '+esc(c.city)+'. Not counted in the measures above.</div></div>';
+  var t8=refNA?'':'<div class="tile miss"><div class="tl">WHERE REFURB WAS MISSED</div><div class="tx" style="margin-top:8px">'+missTxt+'</div></div>';
   // section 1: OOS weeks
   var mx=Math.max.apply(null,wk.map(function(w){return num(w.avg)||0;}).concat([1]));
   var rising=wk.length>=3&&wk.every(function(w,i){return i===0||num(w.avg)>num(wk[i-1].avg);}), falling=wk.length>=3&&wk.every(function(w,i){return i===0||num(w.avg)<num(wk[i-1].avg);});
