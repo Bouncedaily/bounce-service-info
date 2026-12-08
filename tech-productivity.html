@@ -58,6 +58,7 @@ tbody tr:hover td{background:#eef4ff}tr.row{cursor:pointer}
 #modal .box{background:#fff;border-radius:12px;max-width:1100px;width:100%;max-height:88vh;display:flex;flex-direction:column}
 #modal .tw{max-height:none;flex:1}.x{background:none;border:none;font-size:20px;line-height:1}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:8px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+table.fewcols .mc{display:none}
 </style></head><body><div class="wrap">
 <h1>Technician Productivity</h1>
 <div class="psub" id="feedwarn" style="display:none;color:#b45309;font-weight:600"></div>
@@ -71,6 +72,7 @@ tbody tr:hover td{background:#eef4ff}tr.row{cursor:pointer}
   <div class="f"><label>Hub</label><select id="hub" onchange="load()"><option value="">All hubs</option></select></div>
   <div class="f"><label>Submission type</label><select id="typ" onchange="load()"><option value="">All types</option><option>Intrip</option><option>Submission</option><option>Manual</option></select></div>
   <div class="f"><label>Search technician</label><input id="q" placeholder="Name…" oninput="render()" style="width:160px"></div>
+  <div class="f"><label>&nbsp;</label><button id="morebtn" onclick="toggleMore()">More columns</button></div>
   <div class="f"><label>&nbsp;</label><button onclick="csv()"><i class="ti ti-download"></i> CSV</button></div>
 </div>
 
@@ -252,6 +254,17 @@ function tab(t,keep){
   TAB=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   if(!keep)SORT={k:t==='tech'?'jcs':t==='hub'?'jcs':'age_min',dir:-1};
   if(t==='tech')techTable();else if(t==='hub')hubTable();else stuckTable();
+  applyMore();
+}
+const MORE=['prod_hrs','repair_m_hrs','lpct','active_days','avg_tat_min','med_repair','med_assign','fqf','cbp'];
+let SHOWMORE=false;
+function toggleMore(){SHOWMORE=!SHOWMORE;applyMore()}
+function applyMore(){
+  const tb=document.querySelector('.tw table');if(!tb)return;
+  const on=TAB==='tech'&&!SHOWMORE;tb.classList.toggle('fewcols',on);
+  $('morebtn').style.display=TAB==='tech'?'':'none';$('morebtn').textContent=SHOWMORE?'Fewer columns':'More columns';
+  const idx=TCOLS.map((c,i)=>MORE.includes(c.k)?i+1:-1).filter(i=>i>0);
+  tb.querySelectorAll('tr').forEach(tr=>{const cs=tr.children;if(TAB!=='tech'||cs.length<TCOLS.length+1)return;idx.forEach(i=>cs[i].classList.add('mc'))});
 }
 function head(cols){$('th').innerHTML=(TAB==='tech'?'<th>#</th>':'')+cols.map(c=>`<th class="${c.left?'l':''}" onclick="sortBy('${c.k}')">${c.l}${SORT.k===c.k?(SORT.dir>0?' ▲':' ▼'):''}</th>`).join('')}
 function sorted(a){const s=SORT;return [...a].sort((x,y)=>{const u=x[s.k],v=y[s.k];if(typeof u==='string'||typeof v==='string')return s.dir*String(u||'').localeCompare(String(v||''));return s.dir*((u==null?-1e9:u)-(v==null?-1e9:v))})}
