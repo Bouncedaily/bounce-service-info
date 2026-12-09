@@ -3,7 +3,7 @@
 <script src="auth-guard.js"></script><!-- login required: no session -> login page -->
 <script src="error-log.js"></script><meta charset="UTF-8">
 <script src="bounce-busy.js?v=1"></script><!-- "Loading data…" pill while database calls run --><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hub Report Card</title>
+<title>Hub Report Card — Bounce Service Info</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
 <style>
 :root{--bg:#f4f6f9;--card:#fff;--border:#e2e8f0;--border2:#cbd5e1;--text:#0f172a;--text2:#334155;--muted:#64748b;--muted2:#94a3b8;--red:#dc2626;--blue:#2563eb;--green:#16a34a;--amber:#d97706;--font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
@@ -110,10 +110,11 @@ table.at td.f{border-bottom:1px dashed #94a3b8}
   .rc-sec,.rc-act,table.rt tr{break-inside:avoid}
 }
 </style><script src="bounce-loader.js?v=1" defer></script>
+<link rel="stylesheet" href="bsi-standard.css"><script src="bsi-standard.js"></script><!-- shared look & formats (9 Dec 2026) -->
 </head>
 <body>
 <div class="wrap">
-<h1>Hub Report Card</h1>
+<h1 class="bsi-title">Hub Report Card</h1>
 <div class="psub">One standard monthly report card for every service hub: the same measures, targets and layout everywhere, so each hub can be reviewed against its targets and tracked month on month. Pick a month, see all hubs side by side, or open one hub's card to print or save as a PDF. Finished months are published once and then stay frozen.</div>
 <div class="bar">
   <span><label>Month</label><select id="month" onchange="onMonth()"></select></span>
@@ -150,9 +151,9 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return
 function nf(n){return (n==null?0:Number(n)).toLocaleString('en-IN');}
 function num(v){return (v===null||v===undefined||v==='')?null:Number(v);}
 function f1(v,d){return v==null?'—':Number(v).toFixed(d==null?1:d);}
-function inr(n){return '₹'+nf(Math.round(Number(n)||0));}
+function inr(n){return BSI.money(Number(n)||0);}   // shared format (bsi-standard.js)
 function monthLabel(ym){return MONTHS[+ym.slice(5,7)-1]+' '+ym.slice(0,4);}
-function fmtD(s){var d=new Date(String(s).slice(0,10)+'T00:00:00Z');return d.getUTCDate()+' '+MONTHS[d.getUTCMonth()].slice(0,3)+' '+d.getUTCFullYear();}
+function fmtD(s){return BSI.date(String(s).slice(0,10));}
 function dmon(s){var d=new Date(String(s).slice(0,10)+'T00:00:00Z');return d.getUTCDate()+' '+MONTHS[d.getUTCMonth()].slice(0,3);}
 async function rpc(fn,body){
   var r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+sessionToken(),'Content-Type':'application/json'},body:JSON.stringify(body||{})});

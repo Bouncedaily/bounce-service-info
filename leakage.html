@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <script src="auth-guard.js"></script><!-- login required (27 Oct 2026): no session -> login page -->
-<script src="error-log.js"></script><meta charset="UTF-8">
+<script src="error-log.js"></script><meta charset="UTF-8"><title>Damage Leakage — Bounce Service Info</title>
 <script src="bounce-busy.js?v=1"></script><!-- "Loading data…" pill while database calls run --><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
 <style>
@@ -80,10 +80,11 @@ tr[data-drill]:hover,tr.drow:hover{background:#f8fafc}
 .msel-actions{display:flex;gap:6px;padding:4px 8px 8px;border-bottom:1px solid var(--border);margin-bottom:4px}
 .msel-actions a{font-size:11px;color:var(--red);cursor:pointer;text-decoration:none;font-weight:600}
 </style><script src="bounce-loader.js?v=1" defer></script>
+<link rel="stylesheet" href="bsi-standard.css"><script src="bsi-standard.js"></script><!-- shared look & formats (9 Dec 2026) -->
 </head>
 <body>
 <div class="wrap">
-<h1>Physical Damage — Charge &amp; Collection Leakage</h1>
+<h1 class="bsi-title">Physical Damage — Charge &amp; Collection Leakage</h1>
 <div class="psub">For DMS-category <strong>P (Physical Damage)</strong> job cards: repair cost vs damage fee raised vs collected. Two leaks — <b style="color:#c2410c">under-charging</b> and <b style="color:#b91c1c">under-collection</b>. Click any number to see the underlying job cards.</div>
 
 <div class="filters">
@@ -183,7 +184,7 @@ const HDR={apikey:ANON,Authorization:'Bearer '+ANON};
 let LHUBS=[],LCITIES=[],LSUBS=[];
 let SEL={city:[],hub:[],sub:[]};
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
-function L(n){return '₹'+(Number(n||0)/100000).toFixed(2)+'L';}
+function L(n){return BSI.money(Number(n||0));}   // shared format (bsi-standard.js): ₹ below 1 lakh, ₹x.xxL above
 function nf(n){return Number(n||0).toLocaleString('en-IN');}
 function ist(){return new Date(Date.now()+5.5*3600*1000);}
 function iso(d){return d.toISOString().slice(0,10);}

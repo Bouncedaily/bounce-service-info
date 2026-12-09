@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <script src="bounce-busy.js?v=1"></script><!-- "Loading data…" pill while database calls run -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RMC Dashboard</title>
+<title>RMC Dashboard — Bounce Service Info</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
 #svc{--navy:#0f172a;--accent:#dc2626;--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--bg:#f4f6f9;--A:#dc2626;--P:#EB6834;--C:#7A5CC7;--L:#9aa3b2;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh;font-size:13px}
@@ -143,6 +143,16 @@ body.dd-open{overflow:hidden}
 .hubopt{display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0;cursor:pointer;white-space:nowrap}
 </style>
 <script src="bounce-loader.js?v=1" defer></script>
+<style>
+/* 9 Dec 2026: same light header, red active tab and Inter font as the other dashboards (was a dark navy bar) */
+#svc{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#svc .hd{background:transparent;color:var(--ink);padding:18px 22px 12px}
+#svc .hd p{opacity:1}
+#svc .hd .status{color:var(--mut)}
+#svc .hd .btn.ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+#svc .tab.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+</style>
+<link rel="stylesheet" href="bsi-standard.css"><script src="bsi-standard.js"></script><!-- shared look & formats (9 Dec 2026) -->
 </head>
 <body>
 <div id="svc"></div>
@@ -2214,7 +2224,7 @@ function render(){
   var emb=EMBEDS[state.tab]; if(emb && !canSeeEmbed(state.tab)){ state.tab='overview'; emb=null; }
   var body=emb ? '' : !has && state.tab!=='settings' ? viewEmpty() : state.tab==='overview'?viewOverview(model):state.tab==='parts'?viewParts(model):state.tab==='movers'?viewMovers(model):state.tab==='hubs'?viewHubs(model):state.tab==='cr'?viewCostReview(model):state.tab==='dist'?viewDist():viewSettings();
   var _ux=uxCapture();
-  root.innerHTML='<div class="hd"><div><h1>RMC Dashboard</h1><p>Wear &amp; Tear (A), Rider-payable (P), Cost to company (C) from the DMS billing export · Net service cost with monthly inputs</p></div><div class="grp"><span class="status" id="svc-status">'+esc(state.msg)+'</span>'
+  root.innerHTML='<div class="hd"><div><h1 class="bsi-title">RMC Dashboard</h1><p class="bsi-sub">Wear &amp; Tear (A), Rider-payable (P), Cost to company (C) from the DMS billing export · Net service cost with monthly inputs</p></div><div class="grp"><span class="status" id="svc-status">'+esc(state.msg)+'</span>'
     +'<button class="btn ghost" data-a="reload">'+ic('sort')+' Refresh</button></div></div>'
     +'<div class="stick">'+(has&&!emb?filterBar():'')+'<div class="tabs">'+tabs.map(function(t){return '<div class="tab'+(state.tab===t[0]?' on':'')+'" data-a="tab" data-v="'+t[0]+'">'+ic(t[2])+t[1]+'</div>';}).join('')+'</div></div><div class="main"'+(emb?' style="display:none"':'')+'>'+body+'</div>'
     +'<input type="file" id="f_jc" accept=".xlsx,.xls,.csv" style="display:none"><input type="file" id="f_st" accept=".xlsx,.xls,.csv" style="display:none">';

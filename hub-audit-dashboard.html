@@ -5,7 +5,7 @@
 <script src="error-log.js"></script>
 <meta charset="UTF-8">
 <script src="bounce-busy.js?v=1"></script><!-- "Loading data…" pill while database calls run --><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hub Audit Dashboard</title>
+<title>Hub Audit Dashboard — Bounce Service Info</title>
 <style>
 :root{--red:#f53b3b;--blue:#2563eb;--green:#16a34a;--amber:#d97706;--bg:#f4f6f9;--card:#fff;--border:#e5e9f0;--text:#0f172a;--muted:#64748b;}
 .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--red);border-radius:50%;animation:_spin .7s linear infinite;vertical-align:middle;margin-right:6px}
@@ -60,11 +60,12 @@ textarea{min-height:52px;resize:vertical}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="bounce-loader.js?v=1" defer></script>
+<link rel="stylesheet" href="bsi-standard.css"><script src="bsi-standard.js"></script><!-- shared look & formats (9 Dec 2026) -->
 </head>
 <body>
 <div class="wrap">
   <div class="between">
-    <div style="display:flex;align-items:center;gap:10px"><img src="bounce-logo.png" alt="Bounce" style="height:32px" onerror="this.style.display='none'"><div><h1>Hub <span style="color:var(--red)">Audit</span> Dashboard</h1><div class="sub">Scorecards · CAPAs · drill-down</div></div></div>
+    <div><div><h1 class="bsi-title">Hub Audit Dashboard</h1><div class="sub bsi-sub">Scorecards · CAPAs · drill-down</div></div></div>
     <a class="btn" href="#" onclick="window.open('https://bouncedaily.github.io/bounce-service-info/hub-audit.html?install=1','_blank');return false;">Open capture app ↗</a>
   </div>
   <div id="err" class="err"></div>
@@ -117,7 +118,7 @@ function esc(s){return(s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;',
 function ratingColor(r){return{'Excellent':'#16a34a','Good':'#d97706','Needs Improvement':'#f97316','Critical':'#dc2626'}[r]||'#94a3b8'}
 function bandColor(b){return{'Low':'#16a34a','Medium':'#d97706','High':'#f97316','Critical':'#dc2626'}[b]||'#94a3b8'}
 function daysAgo(d){if(!d)return null;return Math.floor((Date.now()-new Date(d).getTime())/864e5)}
-function fmtDate(d){return d?new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'2-digit'}):'—'}
+function fmtDate(d){return BSI.date(d)}   // shared format (bsi-standard.js)
 const ROLE_LBL={auditor:'Auditor',hub_manager:'Hub Manager',service_manager:'Service Manager',city_head:'City Head',regional_manager_ops:'Regional Manager - Ops',regional_manager_service:'Regional Manager - Service',ops_head:'Ops Head',service_head:'Service Head',founder:'Founder'};
 function roleLabel(r){return ROLE_LBL[r]||r||'—'}
 const APPROVER_ROLES=['city_head','regional_manager_ops','regional_manager_service','ops_head','service_head','founder'];
@@ -399,7 +400,7 @@ function buildReportHtml(audit,sections,technicians,vehicles,capas,photoMap){
   let h='<div style="font-family:Arial,Helvetica,sans-serif;color:#0f172a;font-size:12px;padding:10px;width:720px">';
   h+='<div style="background:#f53b3b;color:#fff;padding:14px 18px;border-radius:8px 8px 0 0"><div style="font-size:16px;font-weight:700">Hub Audit Report — '+esc(audit.hub_name)+'</div><div style="font-size:11px;opacity:.9;margin-top:2px">'+esc(audit.city)+' · '+esc(audit.audit_type==='external'?'External Audit':'Internal Audit')+' · '+esc(audit.audit_date||'')+'</div></div>';
   h+='<div style="border:1px solid #e5e9f0;border-top:none;padding:14px 18px">';
-  h+='<div style="font-size:11px;color:#64748b;margin-bottom:10px">Auditor: '+esc(audit.auditor_name||'—')+' &nbsp;·&nbsp; Submitted: '+esc(audit.submitted_at?new Date(audit.submitted_at).toLocaleString('en-IN'):'—')+'</div>';
+  h+='<div style="font-size:11px;color:#64748b;margin-bottom:10px">Auditor: '+esc(audit.auditor_name||'—')+' &nbsp;·&nbsp; Submitted: '+esc(BSI.dateTime(audit.submitted_at))+'</div>';
   h+='<div style="display:flex;gap:8px;margin-bottom:14px">';
   h+=card('Overall Score',(audit.overall_score!=null?Math.round(audit.overall_score)+'%':'—'));
   h+=card('Rating',esc(audit.rating||'—'));

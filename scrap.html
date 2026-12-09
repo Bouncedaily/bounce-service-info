@@ -6,7 +6,7 @@
 <meta charset="UTF-8">
 <script src="bounce-busy.js?v=1"></script><!-- "Loading data…" pill while database calls run -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bounce Back</title>
+<title>Bounce Back — Bounce Service Info</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
@@ -173,10 +173,11 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 }
 </style>
 <script src="bounce-loader.js?v=1" defer></script>
+<link rel="stylesheet" href="bsi-standard.css"><script src="bsi-standard.js"></script><!-- shared look & formats (9 Dec 2026) -->
 </head>
 <body>
 <div class="wrap">
-  <h1>Bounce Back</h1>
+  <h1 class="bsi-title">Bounce Back</h1>
   <p class="psub">Scrap from job-card part replacements, what each hub has to clear, and the money it brings back. Refurb parts and worn tyres are tracked here too.</p>
 
   <div class="bar" id="filters">
@@ -432,7 +433,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function esc(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 function num(n, dp) { if (n == null || isNaN(n)) return '—'; const v = Number(n); return v.toLocaleString('en-IN', { maximumFractionDigits: dp == null ? (Math.abs(v) < 10 && v % 1 ? 1 : 0) : dp }); }
-function inr(n) { return (n == null || isNaN(n)) ? '—' : '₹' + Math.round(Number(n)).toLocaleString('en-IN'); }
+function inr(n) { return BSI.money(n); }   // shared format (bsi-standard.js)
 function kg(n) { return num(n) + ' kg'; }
 function todayIST() { return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10); }
 function addDays(ymd, n) { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); }
@@ -512,7 +513,7 @@ function initFilters() {
   $('#btn-refresh').addEventListener('click', () => { S.cache = {}; reload(); });
 }
 function reload() { S.loaded = {}; showTab(S.tab); }
-function stamp() { const d = new Date(); $('#updated').textContent = 'Updated ' + d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }); }
+function stamp() { const d = new Date(); BSI.stamp($('#updated'), d); }
 async function cached(key, fn) { if (S.cache[key]) return S.cache[key]; const v = await fn(); if (v != null) S.cache[key] = v; return v; }
 
 // ───────────────────────── Tabs ─────────────────────────
