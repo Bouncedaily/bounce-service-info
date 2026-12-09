@@ -1429,7 +1429,9 @@ function renderOemPagination(total, pages) {
   });
   document.addEventListener('DOMContentLoaded', () => {
     const emailEl = document.getElementById('sb-user-email');
-    if (emailEl) emailEl.textContent = authGetEmail();
+    const setEmail = () => { if (emailEl && typeof authGetEmail === 'function') emailEl.textContent = authGetEmail(); };
+    setEmail();
+    window.addEventListener('auth-ready', setEmail);
     function updateAdminLink() {
       if (typeof authIsAdmin === 'function' && authIsAdmin()) {
         const adminLink = document.getElementById('admin-link');
