@@ -2478,12 +2478,18 @@ renderDeptSummary(oosDetail);
 let CM_SUMMARY = [];
 let CM_OOS_BY_REG = {};
 
+// Hub columns: biggest total first (ties A-Z). Used by every hub-by-category table.
+function hubsByTotal(list, hubOf) {
+  var c = {};
+  (list || []).forEach(function (r) { var h = hubOf(r); if (h) c[h] = (c[h] || 0) + 1; });
+  return Object.keys(c).sort(function (a, b) { return (c[b] - c[a]) || (a < b ? -1 : a > b ? 1 : 0); });
+}
 function cityModelRows(summary, oosDetail, key, tblId) {
   CM_SUMMARY = summary;
   CM_OOS_BY_REG = {};
   oosDetail.forEach(r => { if (r.reg_number) CM_OOS_BY_REG[r.reg_number] = r; });
 
-  const groups = [...new Set(summary.map(r => r[key]).filter(Boolean))].sort();
+  const groups = hubsByTotal(summary, r => r[key]);
   const tbody = document.querySelector('#' + tblId + ' tbody');
   if (!groups.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">No data</td></tr>'; return; }
   const K = JSON.stringify(key);
@@ -3138,7 +3144,7 @@ const AGING_ORDER = ['0 days', '1-2 days', '3-4 days', '5-7 days', 'above 7 days
 
 function renderAgingPivot(oos) {
   const wrap = document.getElementById('aging-tbl-wrap');
-  const hubs = [...new Set(oos.map(r => r.hub_name).filter(Boolean))].sort();
+  const hubs = hubsByTotal(oos, r => r.hub_name);
   const buckets = AGING_ORDER.filter(b => oos.some(r => r.oos_aging_bucket === b));
   LAST_OOS_DETAIL = oos;
 
@@ -3205,7 +3211,7 @@ function subOrderFor(d) {
 function deptEsc(v) { return String(v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function deptQ(v) { return JSON.stringify(v).replace(/'/g, '&#39;'); }
 function deptPivot(oos, field, rowDefs, firstHead) {
-  const hubs = [...new Set(oos.map(r => r.hub_name).filter(Boolean))].sort();
+  const hubs = hubsByTotal(oos, r => r.hub_name);
   const grand = oos.length;
   const stats = list => { const ages = list.map(r => Number(r.oos_age)).filter(a => !isNaN(a)); return { avg: ages.length ? (ages.reduce((a, b) => a + b, 0) / ages.length).toFixed(1) : '—', old: list.filter(r => Number(r.oos_age) >= 8).length }; };
   const clickCell = (key, hub, n, bold) => n ? `<td class="num cell-click"${bold ? ' style="font-weight:600"' : ''} onclick='openOOSDrilldown(${deptQ(field)},${deptQ(key)},${deptQ(hub)})'>${n}</td>` : '<td class="num"></td>';
@@ -3253,7 +3259,7 @@ const CAT_ORDER = ['Minor', 'Medium', 'Major', 'Detailed Inspection Required'];
 
 function renderRepairPivot(oos) {
   const wrap = document.getElementById('repair-tbl-wrap');
-  const hubs = [...new Set(oos.map(r => r.hub_name).filter(Boolean))].sort();
+  const hubs = hubsByTotal(oos, r => r.hub_name);
   const cats = CAT_ORDER.filter(c => oos.some(r => r.repair_category === c));
   LAST_OOS_DETAIL = oos;
 
@@ -3348,7 +3354,7 @@ function renderNBOPivot(rows) {
   const wrap = document.getElementById('nbo-tbl-wrap');
   if (!rows.length) { wrap.innerHTML = '<div class="empty">None — every not-yet-billed job card in this range has a vehicle not in OOS.</div>'; return; }
 
-  const hubs = [...new Set(rows.map(r => r.hub_name).filter(Boolean))].sort();
+  const hubs = hubsByTotal(rows, r => r.hub_name);
   const actualStatuses = [...new Set(rows.map(r => r.jc_status).filter(Boolean))];
   const knownStatuses = NBNO_STATUS_ORDER.filter(s => actualStatuses.includes(s));
   const unknownStatuses = actualStatuses.filter(s => !NBNO_STATUS_ORDER.includes(s)).sort();
@@ -3511,7 +3517,7 @@ async function loadJBO() {
 function renderJBOPivot(rows) {
   const wrap = document.getElementById('jbo-tbl-wrap');
   if (!rows.length) { wrap.innerHTML = '<div class="empty">None — no vehicle that is OOS now has its job card billed in this range.</div>'; return; }
-  const hubs = [...new Set(rows.map(function (r) { return r.hub_name; }).filter(Boolean))].sort();
+  const hubs = hubsByTotal(rows, function (r) { return r.hub_name; });
   let html = '<table><thead><tr><th>Billed</th>';
   hubs.forEach(function (h) { html += '<th class="num">' + jboEsc(h) + '</th>'; });
   html += '<th class="num">Total</th></tr></thead><tbody>';
@@ -3624,7 +3630,7 @@ function renderNotBilledPivot(rows) {
   const wrap = document.getElementById('nbno-tbl-wrap');
   if (!rows.length) { wrap.innerHTML = '<div class="empty">None — every not-yet-billed job card has a vehicle still in OOS.</div>'; return; }
 
-  const hubs = [...new Set(rows.map(r => r.hub_name).filter(Boolean))].sort();
+  const hubs = hubsByTotal(rows, r => r.hub_name);
   const actualStatuses = [...new Set(rows.map(r => r.jc_status).filter(Boolean))];
   const knownStatuses = NBNO_STATUS_ORDER.filter(s => actualStatuses.includes(s));
   const unknownStatuses = actualStatuses.filter(s => !NBNO_STATUS_ORDER.includes(s)).sort();
@@ -3833,7 +3839,7 @@ function renderRepairAging(outflow){
   if(REPAIR_INFLOW!=='all') set=set.filter(function(r){return effType(r)===REPAIR_INFLOW;});
   const rowsData=set.map(function(r){return {hub:r.hub_name,b:repBucket(r.oos_to_rfd_tat_days)};}).filter(function(x){return x.hub && x.b;});
   if(!rowsData.length){wrap.innerHTML='<div class="empty">No OOS repairs for selected filters</div>';return;}
-  const hubs=[...new Set(rowsData.map(function(x){return x.hub;}))].sort();
+  const hubs=hubsByTotal(rowsData,function(x){return x.hub;});
   const buckets=REP_ORDER.filter(function(b){return rowsData.some(function(x){return x.b===b;});});
   let html='<table><thead><tr><th>Aging Bucket</th>';
   hubs.forEach(function(h){html+='<th class="num">'+h+'</th>';});
