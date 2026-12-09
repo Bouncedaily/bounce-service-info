@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <script src="auth-guard.js"></script><!-- login required (27 Oct 2026): no session -> login page -->
-<script src="error-log.js"></script><meta charset="UTF-8">
+<script src="error-log.js"></script><meta charset="UTF-8"><title>HO Approval — Bounce Service Info</title>
 <script src="bounce-busy.js?v=1"></script><!-- "Loading data…" pill while database calls run --><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
 <style>
@@ -185,10 +185,12 @@ tr.row-flag:hover{background:#fee2e2}
   .jc table.mstack td:empty{display:none}
 }
 </style><script src="bounce-loader.js?v=1" defer></script>
+<link rel="stylesheet" href="bsi-standard.css"><script src="bsi-standard.js"></script><!-- shared look & formats (9 Dec 2026) -->
 </head>
 <body>
 <div class="wrap">
-<h1>HO Approval</h1>
+<h1 class="bsi-title">HO Approval</h1>
+<div class="psub">Job cards waiting for HO approval — parts, cost, warranty &amp; ageing.</div>
 <div class="hqtabs">
   <button id="hqtab-queue-btn" class="hqtab-btn active" onclick="hqTab('queue')">Queue</button>
   <button id="hqtab-perf-btn" class="hqtab-btn" onclick="hqTab('perf')">Performance</button>
@@ -502,8 +504,8 @@ let SPECIAL_APPROVAL_JCS=new Set();
 function nf(n){return (n==null?0:Math.round(n)).toLocaleString('en-IN');}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 function sid(s){return String(s).replace(/[^a-z0-9]/gi,'_');}
-function fmtDate(t){if(!t)return '—';var d=new Date(t);return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'2-digit',timeZone:'Asia/Kolkata'});}
-function fmtDT(t){if(!t)return '';var d=new Date(t);return d.toLocaleDateString('en-IN',{day:'2-digit',month:'short',timeZone:'Asia/Kolkata'})+' '+d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'});}
+function fmtDate(t){return BSI.date(t);}   // shared format (bsi-standard.js)
+function fmtDT(t){return t?BSI.dateTime(t):'';}
 function currentUser(){try{var s=JSON.parse(localStorage.getItem('sb_session')||sessionStorage.getItem('sb_session')||'{}');return s.email||'';}catch(e){return '';}}
 function todayISTStr(){ return new Date(Date.now()+5.5*60*60*1000).toISOString().slice(0,10); }
 function clearDateFilter(){ document.getElementById('dateFilter').value=''; applyFilter(); }
@@ -740,7 +742,7 @@ function renderSyncedAt(){
   var d=new Date(SYNCED_AT);
   var mins=Math.round((Date.now()-d.getTime())/60000);
   var ago=mins<1?'just now':mins===1?'1 min ago':mins<60?mins+' min ago':d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true,timeZone:'Asia/Kolkata'});
-  el.textContent='Synced '+ago;
+  el.textContent='Data synced '+ago;
 }
 let HUBS_BY_CITY={};
 function populateCityHubFilters(){
@@ -2435,7 +2437,7 @@ function renderSvcRefreshedAt(){
     var t = new Date(SVC_CACHE_UPDATED_AT).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'});
     el.innerHTML = 'Cached as of '+t+' <span title="This default view refreshes every 20 minutes in the background for speed. Type a reg number or part name for a live, up-to-the-minute search." style="cursor:help;color:var(--muted2,#94a3b8)">ⓘ</span>';
   } else {
-    el.textContent='Refreshed '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'});
+    BSI.stamp(el);
   }
 }
 setInterval(refreshServiceHistoryQuiet, 120000); // auto-refresh every 2 minutes, mirrors the Queue tab's cadence

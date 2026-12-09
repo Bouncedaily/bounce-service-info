@@ -165,6 +165,7 @@ tr:hover td { background: var(--bg); }
 .export-btn:hover { border-color: var(--red); color: var(--red); }
 </style>
 <script src="bounce-loader.js?v=1" defer></script>
+<link rel="stylesheet" href="bsi-standard.css"><script src="bsi-standard.js"></script><!-- shared look & formats (9 Dec 2026) -->
 </head>
 <body>
 <div class="sb-overlay" style="display:none" id="sb-overlay" role="button" tabindex="-1" aria-label="Close navigation" onclick="closeSidebar()" onkeydown="if(event.key==='Escape'||event.key==='Enter')closeSidebar()"></div>
@@ -213,8 +214,8 @@ tr:hover td { background: var(--bg); }
   <button class="sb-open-btn" id="sb-open-btn" onclick="toggleSidebar()" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar"><i class="ti ti-menu-2" aria-hidden="true"></i></button>
   <div class="topbar">
     <div>
-      <div style="font-size:20px;font-weight:800;color:var(--text);letter-spacing:-.3px">Parts Testing Tracker</div>
-      <div style="font-size:12px;color:var(--muted);margin-top:2px">Test vs OEM Part Performance Analysis</div>
+      <div class="bsi-title">Parts Testing</div>
+      <div class="bsi-sub" style="margin-top:2px">Test vs OEM Part Performance Analysis</div>
       
     </div>
     <div style="display:flex;gap:8px">
@@ -515,7 +516,8 @@ function normalise(r) {
 async function fetchPage(offset, limit) {
   const res = await fetch(
     SB_URL + `/rest/v1/parts_dashboard_cache?select=row_type,chassis_number,reg_number,part_category,part_name,vendor,city,hub,fitted_by,fitted_date,km_at_fitment,replacement_date,km_at_replacement,km_on_part,status,current_odo,repair_count,dms_cat&order=id&offset=${offset}&limit=${limit}`,
-    { headers: { ...HEADS, 'Accept': 'application/json', 'Range-Unit': 'items', 'Range': `${offset}-${offset+limit-1}` } }
+    { headers: { ...HEADS, 'Accept': 'application/json', 'Range-Unit': 'items', 'Range': `${offset}-${offset+limit-1}` },
+      signal: AbortSignal.timeout(45000) }   // a stuck request shows an error instead of 'Loading…' forever
   );
   if (!res.ok) throw new Error(await res.text());
   return res.json();
@@ -527,34 +529,20 @@ async function loadAll() {
   document.getElementById('summary-body').innerHTML = '<div class="loading"><div class="spin"></div> Loading…</div>';
   document.getElementById('raw-body').innerHTML = '<div class="loading"><div class="spin"></div> Loading…</div>';
   try {
-    // Fetch first page and check total count
-    const [p1, p2, p3, p4] = await Promise.all([
-      fetchPage(0, 1000),
-      fetchPage(1000, 1000),
-      fetchPage(2000, 1000),
-      fetchPage(3000, 1000)
-    ]);
-    allRows = [...p1, ...p2, ...p3, ...p4].map(normalise);
-
-    // Bug 3 fix: warn if data may be truncated at 4000 rows
-    if (allRows.length === 4000) {
-      console.warn('Warning: Data may be truncated at 4000 rows. Some records may be missing.');
-      // Fetch additional pages if needed
-      let offset = 4000;
-      while (true) {
-        const extra = await fetchPage(offset, 1000);
-        if (!extra.length) break;
-        allRows = [...allRows, ...extra.map(normalise)];
-        offset += 1000;
-        if (extra.length < 1000) break;
-      }
+    // ~27k rows: read them 1,000 at a time, six requests in flight at once, until a short page comes back.
+    // (Used to fetch 4 pages, then the rest one by one, which took 40s+ and often never finished under load.)
+    allRows = [];
+    const BATCH = 6, SIZE = 1000;
+    for (let offset = 0, done = false; !done; offset += BATCH * SIZE) {
+      const pages = await Promise.all(Array.from({ length: BATCH }, (_, i) => fetchPage(offset + i * SIZE, SIZE)));
+      pages.forEach(pg => { allRows.push(...pg.map(normalise)); if (pg.length < SIZE) done = true; });
     }
 
     applyFilters();
     populateRawFilterDims();
     const ts = new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
     const lr = document.getElementById('last-refresh');
-    if (lr) lr.textContent = 'Updated ' + ts;
+    if (lr) BSI.stamp(lr);
     if (btn) { btn.disabled = false; btn.innerHTML = '<i class="ti ti-refresh" style="font-size:12px;margin-right:4px"></i>Refresh'; }
   } catch(e) {
     document.getElementById('summary-body').innerHTML = `<div class="err">Error: ${e.message}</div>`;
@@ -714,7 +702,7 @@ function renderKpis() {
 
 function avg(arr) { return arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : 0; }
 function fmt(n) { return (n == null || isNaN(n) || n < 0) ? '—' : Math.round(n).toLocaleString(); }
-function fmtDate(d) { return d ? new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'2-digit'}) : '—'; }
+function fmtDate(d) { return BSI.date(d); }   // shared format (bsi-standard.js)
 
 // OEM comparison part name(s) shown under the OEM bikes count
 function oemNames(oRows) {

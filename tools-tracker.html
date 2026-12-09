@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <script src="auth-guard.js"></script><!-- login required (27 Oct 2026): no session -> login page -->
-<script src="error-log.js"></script><meta charset="UTF-8">
+<script src="error-log.js"></script><meta charset="UTF-8"><title>Tools Tracker — Bounce Service Info</title>
 <script src="bounce-busy.js?v=1"></script><!-- "Loading data…" pill while database calls run --><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
 <style>
@@ -126,10 +126,11 @@ input.ovq{width:190px;height:auto;border:1px solid var(--border);border-radius:6
   #audbody .au-rem .au-cap{display:none}
 }
 </style><script src="bounce-loader.js?v=1" defer></script>
+<link rel="stylesheet" href="bsi-standard.css"><script src="bsi-standard.js"></script><!-- shared look & formats (9 Dec 2026) -->
 </head>
 <body>
 <div class="wrap">
-<h1>Tools Tracker</h1>
+<h1 class="bsi-title">Tools Tracker</h1>
 <div class="psub">Which hubs have the tools they need, and which are short. Every hub is counted against the tools first supplied to it, and every tool is critical, so any shortfall matters. Counts come from the hub audits recorded in the Audit tab.</div>
 <div id="msg"></div>
 <div id="main" style="display:none">
@@ -213,7 +214,7 @@ async function rpc(fn,args){
   }catch(e){ return {ok:false,status:0,msg:'No connection'}; }
 }
 function toast(t){ var el=$('toast'); el.textContent=t; el.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(function(){el.style.display='none';},3200); }
-function fmtWhen(iso){ if(!iso) return ''; return new Date(iso).toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Kolkata'}); }
+function fmtWhen(iso){ return iso ? BSI.dateTime(iso) : ''; }   // shared format (bsi-standard.js)
 function agoText(d){ if(d==null) return 'Never'; if(d===0) return 'Today'; if(d===1) return 'Yesterday'; return d+' days ago'; }
 function num(v){ return v==null?'':v; }
 function csvText(rows){ return '\ufeff'+rows.map(function(r){return r.map(function(c){c=c==null?'':String(c); return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c;}).join(',');}).join('\n'); }
@@ -258,7 +259,7 @@ async function load(){
   OV=r.data; $('msg').innerHTML=''; $('main').style.display=''; checkAdmin();
   if(!ALLHUBS.length||!$('city').value){ ALLHUBS=OV.hubs.map(function(h){return {hub_name:h.hub_name,city:h.city};}); fillCities(); fillHubSelects(); }
   renderOverview();
-  $('status').textContent='Updated '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+  BSI.stamp($('status'));
 }
 function renderOverview(){
   var d=OV, k=d.kpis, cells={}; d.cells.forEach(function(c){ cells[c.hub_name+'|'+c.family]=c; });

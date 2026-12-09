@@ -125,10 +125,11 @@
     .rpraw .tag-n { background:#f1f5f9; color:#334155; font-weight:700; font-size:11px; padding:1px 8px; border-radius:10px; }
   </style>
 <script src="bounce-loader.js?v=1" defer></script>
+<link rel="stylesheet" href="bsi-standard.css"><script src="bsi-standard.js"></script><!-- shared look & formats (9 Dec 2026) -->
 </head>
 <body>
 <div class="wrap">
-  <div class="page-title"><i class="ti ti-piggy-bank"></i> Cost Savings</div>
+  <div class="page-title bsi-title">Cost Savings</div>
   <div class="page-sub">Refurbishment, shared manpower, scrap sale & supplier chargeback — money saved every month.</div>
 
   <div class="hqtabs" style="display:flex;gap:22px;border-bottom:1px solid var(--border,#e2e8f0);margin-bottom:16px">
@@ -289,6 +290,7 @@ function authHeaders(useAnon) {
   return { 'apikey': INFO_KEY, 'Authorization': 'Bearer ' + (useAnon ? INFO_KEY : sessionToken()) };
 }
 let _sbGetHadFailure = false;
+let _refurbLoadFailed = false;
 let _sbAnonFallback = false;
 async function sbGet(path, _attempt) {
   _attempt = _attempt || 0;
@@ -369,9 +371,9 @@ function forkChildType(itemName) {
 function monthKey(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0'); }
 function monthLabel(k) {
   const [y,m] = k.split('-');
-  return new Date(y, m-1, 1).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+  return BSI.month(new Date(y, m-1, 1));   // "Sep 2026", not "Sept 2026"
 }
-function fmtL(n) { return '₹' + (n/100000).toFixed(2) + 'L'; }
+function fmtL(n) { return BSI.money(n); }   // shared format (bsi-standard.js)
 function fmtInr(n) { return '₹' + Math.round(n).toLocaleString('en-IN'); }
 
 async function init() {
@@ -411,13 +413,14 @@ async function init() {
     if (!L) await new Promise(res => setTimeout(res, 800));
   }
   if (!L) _sbGetHadFailure = true;
+  _refurbLoadFailed = !L;   // render() shows — instead of ₹0.00L when the refurb lines never arrived
   L = L || { refurb: [], fork: [], unmapped: [] };
   const rl = L.refurb, fl = L.fork;
   showUnmapped(L.unmapped);
   refurbLines = Array.isArray(rl) ? rl : [];
   forkChildLines = Array.isArray(fl) ? fl : [];
   renderMappingTable();
-  document.getElementById('syncedLbl').textContent = 'Loaded: ' + new Date().toLocaleTimeString('en-IN', {hour:'2-digit',minute:'2-digit',hour12:true});
+  BSI.stamp('syncedLbl');
   render();
 
   const failBox = document.getElementById('loadFailWarn');
@@ -564,7 +567,7 @@ function renderSavingsPctTable(rows) {
   var months = [...new Set(rows.map(function(r){ return r.month; }))].sort();
   var monthLabel = function(ym) {
     var parts = ym.split('-'); var d = new Date(parseInt(parts[0],10), parseInt(parts[1],10)-1, 1);
-    return d.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' });
+    return BSI.MON[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2);
   };
   var CITY_ORDER = ['Bangalore', 'NCR', 'Hyderabad'];
   var cities = [...new Set(rows.map(function(r){ return r.city; }))];
@@ -690,7 +693,7 @@ function renderRefurbPctTables(rows) {
   var latestMonth = months[months.length - 1], prevMonth = months.length > 1 ? months[months.length - 2] : null;
   var monthLabel = function(ym) {
     var parts = ym.split('-'); var d = new Date(parseInt(parts[0],10), parseInt(parts[1],10)-1, 1);
-    return d.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' });
+    return BSI.MON[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2);
   };
   var cities = [...new Set(rows.map(function(r){ return r.city; }))];
   // Fixed order (not alphabetical): the three main cities first, then any
@@ -787,8 +790,8 @@ function buildRefurbNames(rows) {   // which item names count as "refurbished" a
   RP_NAMES = {};
   (rows || []).forEach(function(r) { if (r.refurb_names && r.nonrefurb_names) RP_NAMES[r.part_number] = { rn: r.refurb_names, nn: r.nonrefurb_names }; });
 }
-function rpMonthLabel(ym) { var p = String(ym).split('-'); return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, 1).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }); }
-function rpDate(d) { return d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }) : ''; }
+function rpMonthLabel(ym) { return BSI.month(String(ym).slice(0, 7)); }
+function rpDate(d) { return d ? BSI.date(String(d).slice(0, 10)) : ''; }
 function rpKey(e) { if (e.key === 'Escape') closeRefurbRaw(); }
 function closeRefurbRaw() { var m = document.getElementById('rpraw-back'); if (m) m.remove(); document.removeEventListener('keydown', rpKey); }
 async function openRefurbRaw(partNumber, city, month, label) {
@@ -900,6 +903,10 @@ function render() {
   document.getElementById('ksScrap').innerHTML = prevMonth ? trendText(manual.scrap_revenue||0, prevManual.scrap_revenue||0) : '';
   document.getElementById('ksCn').innerHTML = prevMonth ? trendText(manual.supplier_cn||0, prevManual.supplier_cn||0) : '';
   document.getElementById('tsCompare').innerHTML = prevMonth ? trendText(total, prevTotal) : '';
+  if (_refurbLoadFailed) {   // a failed load is not a ₹0 month
+    ['kvRefurb','tvTotal'].forEach(id => document.getElementById(id).textContent = '—');
+    ['ksRefurb','tsCompare'].forEach(id => document.getElementById(id).innerHTML = '<span style="color:#b91c1c">Didn\u2019t load — reload to retry</span>');
+  }
 
   const tbody = document.getElementById('refurbPartsBody');
   const parts = Object.entries(byPart).sort((a,b) => b[1].saving - a[1].saving);

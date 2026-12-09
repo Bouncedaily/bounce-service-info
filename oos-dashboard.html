@@ -374,7 +374,7 @@ input[type=date] { min-width: 130px; }
 })();
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>OOS Dashboard</title>
+<title>OOS Dashboard — Bounce Service Info</title>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
 
@@ -538,6 +538,7 @@ td.num-click:hover { background:#fef2f2; text-decoration:underline; }
 .main,.app-main { width:100%!important; flex:1!important; }
 body { overflow:auto!important; }
 </style><script src="bounce-loader.js?v=1" defer></script>
+<link rel="stylesheet" href="bsi-standard.css"><script src="bsi-standard.js"></script><!-- shared look & formats (9 Dec 2026) -->
 </head>
 <body>
 
@@ -581,7 +582,7 @@ body { overflow:auto!important; }
 <div class="content">
 <div class="wrap">
 
-  <div style="display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px">
+  <div id="oostab-bar" style="display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px">
     <button id="oostab-oos-btn" class="hqtab-btn active" onclick="oosTab('oos')" style="background:none;border:none;padding:9px 14px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;color:var(--red);border-bottom:2px solid var(--red);margin-bottom:-1px">OOS Dashboard</button>
     <button id="oostab-hoa-btn" class="hqtab-btn" onclick="oosTab('hoa')" style="background:none;border:none;padding:9px 14px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px">HO Approval</button>
     <button id="oostab-board-btn" class="hqtab-btn" onclick="oosTab('board')" style="background:none;border:none;padding:9px 14px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px">Hub Board</button>
@@ -589,7 +590,7 @@ body { overflow:auto!important; }
 
   <div id="oostab-oos">
 
-  <div class="ptitle">OOS Dashboard</div>
+  <div class="ptitle bsi-title">OOS Dashboard</div>
   <div class="psub">Out-of-service fleet tracker — live from Supabase</div>
 
   <!-- Filters -->
@@ -1138,9 +1139,17 @@ function oosTab(t){
   });
   if(t==='hoa' && !HOA_INIT){ HOA_INIT=true; perfBoot(); }
   if(t==='board'){ hbStart(); } else { hbStop(); }
-  try{ localStorage.setItem('oos_last_tab', t); }catch(e){}   // a reload opens the tab you were on
+  if(!OOS_SOLO){ try{ localStorage.setItem('oos_last_tab', t); }catch(e){} }   // a reload opens the tab you were on
 }
+// ?tab=board&solo=1 opens one tab on its own (the sidebar's "Hub Board" entry uses this; the standalone hub-board.html was folded in here)
+var OOS_SOLO=false;
 document.addEventListener('DOMContentLoaded',function(){
+  var q=new URLSearchParams(location.search), qt=q.get('tab');
+  if(qt && document.getElementById('oostab-'+qt)){
+    OOS_SOLO = q.get('solo')==='1';
+    if(OOS_SOLO){ var bar=document.getElementById('oostab-bar'); if(bar) bar.style.display='none'; }
+    oosTab(qt); return;
+  }
   try{ var t=localStorage.getItem('oos_last_tab'); if(t && t!=='oos' && document.getElementById('oostab-'+t)) oosTab(t); }catch(e){}
 });
 
@@ -1246,7 +1255,7 @@ function hbRenderTechs(city,hub){
   document.getElementById('hb-tgrid').innerHTML=h;
   document.getElementById('hb-ttl').textContent=hub||city||'All hubs';
   document.getElementById('hb-clk').textContent=new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toLowerCase();
-  if(HB_LOADED) document.getElementById('hb-upd').textContent='Updated '+new Date(HB_LOADED).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toLowerCase();
+  if(HB_LOADED) BSI.stamp('hb-upd', new Date(HB_LOADED));
 }
 function hbRender(){
   var city=document.getElementById('hb-city').value, hub=document.getElementById('hb-hub').value;
@@ -1269,7 +1278,7 @@ function hbRender(){
     }).join(''):'<div class="hb-none">None</div>';
   });
   document.getElementById('hb-clk').textContent=new Date().toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toLowerCase();
-  if(HB_LOADED) document.getElementById('hb-upd').textContent='Updated '+new Date(HB_LOADED).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toLowerCase();
+  if(HB_LOADED) BSI.stamp('hb-upd', new Date(HB_LOADED));
 }
 
 let PFD={hubs:[],rows:[],hubCity:{},dmin:'',dmax:''};

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <script src="auth-guard.js"></script><!-- login required (27 Oct 2026): no session -> login page -->
-<script src="error-log.js"></script><meta charset="UTF-8">
+<script src="error-log.js"></script><meta charset="UTF-8"><title>Standup — Bounce Service Info</title>
 <script src="bounce-busy.js?v=1"></script><!-- "Loading data…" pill while database calls run --><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
 <style>
@@ -17,13 +17,13 @@ input,select{padding:5px 10px;border:1px solid var(--border);border-radius:6px;f
 input:focus,select:focus{outline:none;border-color:var(--red)}
 button{background:var(--red);color:#fff;border:none;padding:6px 14px;border-radius:6px;font-size:12px;cursor:pointer;font-weight:600}
 .tblwrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.05)}
-table{width:100%;table-layout:fixed;border-collapse:collapse;background:var(--card)}
+table{width:100%;min-width:1180px;table-layout:fixed;border-collapse:collapse;background:var(--card)}   /* min-width: scroll sideways instead of squeezing words apart (9 Dec 2026) */
 th,td{padding:7px 8px;text-align:center;vertical-align:middle;border-bottom:1px solid var(--border);font-size:14px;overflow:hidden;text-overflow:ellipsis}
 td{white-space:nowrap}
 th+th,td+td{border-left:1px solid #eff2f6}
 th{background:#e9eef5;color:var(--text2);font-size:11px;text-transform:uppercase;letter-spacing:.03em;font-weight:700;white-space:normal;vertical-align:middle;position:sticky;top:0;z-index:2}
 td.l,th.l{text-align:center}
-td.l{white-space:normal;word-break:break-word}
+td.l{white-space:normal;word-break:normal;overflow-wrap:normal}
 th:nth-child(3),td:nth-child(3),th:nth-child(10),td:nth-child(10),th:nth-child(12),td:nth-child(12){text-align:center}
 tbody tr:hover td{background:#eef4ff}
 tr.alt td{background:#f7f9fc}
@@ -37,10 +37,11 @@ tr.grand-total td{font-weight:800;background:#dde6ff!important;border-top:2px so
 .muted{color:var(--muted);font-size:11px}
 .grp{background:#f1f5f9;font-weight:700;color:var(--text2)}
 </style><script src="bounce-loader.js?v=1" defer></script>
+<link rel="stylesheet" href="bsi-standard.css"><script src="bsi-standard.js"></script><!-- shared look & formats (9 Dec 2026) -->
 </head>
 <body>
 <div class="wrap">
-<h1>Standup — Daily Service Ops</h1>
+<h1 class="bsi-title">Standup — Daily Service Ops</h1>
 <div class="psub">Auto-captured from the OOS dashboard (frozen nightly, like the 11:59 PM entry). Auto-captured nightly. Techs is editable (default = technicians in outflow). Prod Hrs = total labour hrs ÷ techs. Productivity = Total ÷ techs; Efficiency vs 8/tech target.</div>
 <div class="bar">
   <span><label>Date</label><input type="date" id="d" onchange="load()"></span>
@@ -76,7 +77,7 @@ async function load(){
   DAILY=res[0]; PREV={}; res[1].forEach(function(r){if(/^\s*IM\s*-/i.test(r.hub_name||''))return;var hub=(r.hub_name||'').replace(/^Flipkart hub - /i,'');PREV[hub]=(PREV[hub]||0)+r.oos_end;});
   MANUAL={}; res[2].forEach(function(r){MANUAL[r.hub_name]=r;});
   render();
-  document.getElementById('status').textContent='Synced '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+  BSI.stamp('status');
 }
 function render(){
   var cities=[...new Set(DAILY.map(function(r){return r.city;}).filter(Boolean))].sort();
