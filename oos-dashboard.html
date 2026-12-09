@@ -613,7 +613,7 @@ body { overflow:auto!important; }
     <div class="kpi"><div class="kpi-label">OOS Bikes</div><div class="kpi-val red" id="k-oos">—</div></div>
     <div class="kpi"><div class="kpi-label">OOS %</div><div class="kpi-val red" id="k-pct">—</div></div>
     <div class="kpi"><div class="kpi-label">Today's Inflow</div><div class="kpi-val blue" id="k-inflow">—</div><div class="kpi-sub">Rider Sub. · Bike Exchange · Recovery</div><div class="kpi-sub" id="k-inflow-avg" style="color:var(--muted)">avg —/day (MTD)</div></div>
-    <div class="kpi"><div class="kpi-label">Today's Outflow</div><div class="kpi-val green" id="k-outflow">—</div><div class="kpi-sub">OOS to RFD · PDI to RFD</div><div class="kpi-sub" id="k-outflow-avg" style="color:var(--muted)">avg —/day (MTD)</div></div>
+    <div class="kpi"><div class="kpi-label">Today's Outflow</div><div class="kpi-val green" id="k-outflow">—</div><div class="kpi-sub">OOS to RFD</div><div class="kpi-sub" id="k-outflow-avg" style="color:var(--muted)">avg —/day (MTD)</div></div>
     <div class="kpi"><div class="kpi-label">Running Repair</div><div class="kpi-val" id="k-rr" style="color:var(--amber)">—</div></div>
     <div class="kpi"><div class="kpi-label">Avg Repair TAT</div><div class="kpi-val" id="k-age">—</div><div class="kpi-sub">days · OOS→RFD</div></div>
     <div class="kpi"><div class="kpi-label">Available Technicians</div><div class="kpi-val" id="k-techs">—</div><div class="kpi-sub">active today (outflow)</div></div>
@@ -2182,7 +2182,7 @@ function updateMTD() {
     if (hub && r.hub_name !== hub) return;
     if (!byDate[r.data_date]) byDate[r.data_date] = { in:0, out:0 };
     byDate[r.data_date].in  += (r.inflow_total  - r.inflow_rr);
-    byDate[r.data_date].out += (r.outflow_total - r.outflow_rr);
+    byDate[r.data_date].out += Math.max(r.outflow_total - r.outflow_rr - (r.outflow_pdi || 0), 0);
   });
   var dates = Object.keys(byDate);
   if (!dates.length) { elIn.textContent = 'avg —/day (MTD)'; elOut.textContent = 'avg —/day (MTD)'; return; }
@@ -2371,7 +2371,7 @@ function applyBikeListFilters() {
 
   // Update KPI counts (exclude Running Repair from headline inflow/outflow; RR shown separately)
   var inflowNonRR  = inflow.filter(function(r){ return r.submission_type !== 'Running Repair'; });
-  var outflowNonRR = outflow.filter(function(r){ return r.submission_type !== 'RR'; });
+  var outflowNonRR = outflow.filter(function(r){ return r.submission_type !== 'RR' && r.submission_type !== 'PDI'; });
   var rrOutCount   = outflow.filter(function(r){ return r.submission_type === 'RR'; }).length;
   document.getElementById('k-inflow').textContent  = inflowNonRR.length;
   document.getElementById('k-outflow').textContent = outflowNonRR.length;
