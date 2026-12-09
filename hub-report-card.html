@@ -116,6 +116,7 @@ table.at td.f{border-bottom:1px dashed #94a3b8}
 <div class="psub">One standard monthly report card for every service hub: the same measures, targets and layout everywhere, so each hub can be reviewed against its targets and tracked month on month. Pick a month, see all hubs side by side, or open one hub's card to print or save as a PDF. Finished months are published once and then stay frozen.</div>
 <div class="bar">
   <span><label>Month</label><select id="month" onchange="onMonth()"></select></span>
+  <span><label>City</label><select id="city" onchange="onCity()"><option value="">All cities</option></select></span>
   <span id="hubwrap" style="display:none"><label>Hub</label><select id="hub" onchange="onHub()"></select></span>
   <span class="spacer"></span>
   <span id="status" class="muted"></span>
@@ -140,7 +141,7 @@ var MONTHS=['January','February','March','April','May','June','July','August','S
 // cities with no refurb programme: refurb is not applicable there and is not scored (also set in report_card_settings.refurb_na_cities)
 var REFURB_NA=['Hyderabad'];
 function naFix(V){ if(!V) return; (V.hubs||[]).forEach(function(h){ if(REFURB_NA.indexOf(h.city)>=0){ if(h.v) h.v.refurb_pct=null; if(h.s) h.s.refurb_pct=null; } }); if(V.city) REFURB_NA.forEach(function(c){ if(V.city[c]) V.city[c].refurb_pct=null; }); }
-var SQ=null, EX=null, SUMS={}, MONTH_LIST=[], OV=null, CARD={}, CR={}, TAB='ov', SORT={k:'crank',dir:-1};
+var CITY_WANTED='', SQ=null, EX=null, SUMS={}, MONTH_LIST=[], OV=null, CARD={}, CR={}, TAB='ov', SORT={k:'crank',dir:-1};
 // the six measures that have data today (service quality T2+T3 follows once its definition is in)
 var M=[{k:'oos_pct',lbl:'AVG OOS',col:'OOS %',dec:1,suf:'%'},{k:'csat_pct',lbl:'CSAT (4★+5★)',col:'CSAT',dec:1,suf:'%'},{k:'tyre_pct',lbl:'TYRE PRESSURE ADHERENCE',col:'Tyre pressure',dec:1,suf:'%'},{k:'prod_per_day',lbl:'TECHNICIAN PRODUCTIVITY',col:'Productivity',dec:1,suf:''},{k:'audit_score',lbl:'HUB AUDIT SCORE',col:'Hub audit',dec:0,suf:''},{k:'refurb_pct',lbl:'REFURB SAVING',col:'Refurb saving',dec:1,suf:'%'}];
 function sessionToken(){ try{ var s=JSON.parse(localStorage.getItem('sb_session')||sessionStorage.getItem('sb_session')||'{}'); return s.access_token||ANON; }catch(e){ return ANON; } }
@@ -168,7 +169,7 @@ async function init(){
     var sel=document.getElementById('month'); sel.innerHTML=MONTH_LIST.map(function(m){return '<option value="'+m.month+'">'+monthLabel(m.month)+(m.current?' (so far)':(m.published_hubs>0?' · published':''))+'</option>';}).join('');
     var h=location.hash.replace('#',''), q={}; h.split('&').forEach(function(p){var a=p.split('=');if(a[0])q[a[0]]=decodeURIComponent(a[1]||'');});
     if(q.m&&MONTH_LIST.some(function(m){return m.month===q.m;})) sel.value=q.m;
-    await loadMonth(q.hub||null, q.v==='card'?true:(q.v==='sum'?'sum':false));
+    CITY_WANTED=q.city||''; await loadMonth(q.hub||null, q.v==='card'?true:(q.v==='sum'?'sum':false));
   }catch(e){ if(e.denied) return noAccess(); fail(e,'the report card'); }
 }
 async function loadMonth(hubWanted, openCard){
@@ -178,16 +179,26 @@ async function loadMonth(hubWanted, openCard){
     try{ SQ=await rpc('get_report_card_sq',{p_month:ym}); }catch(x){ SQ=null; }
     try{ EX=await rpc('get_report_card_extra',{p_month:ym}); }catch(x){ EX=null; }
     document.getElementById('main').style.display=''; document.getElementById('watchpct').textContent=OV.watch_pct==null?5:OV.watch_pct;
-    var hs=document.getElementById('hub'); var prev=hubWanted||hs.value; hs.innerHTML=(OV.hubs||[]).map(function(h){return '<option value="'+esc(h.hub)+'">'+esc(h.hub)+' · '+esc(h.city)+'</option>';}).join('');
-    if(prev&&(OV.hubs||[]).some(function(h){return h.hub===prev;})) hs.value=prev;
+    var cs=document.getElementById('city'), cprev=CITY_WANTED||cs.value; CITY_WANTED='';
+    var cl=[]; (OV.hubs||[]).forEach(function(h){ if(h.city&&cl.indexOf(h.city)<0) cl.push(h.city); }); cl.sort();
+    cs.innerHTML='<option value="">All cities</option>'+cl.map(function(c){return '<option value="'+esc(c)+'">'+esc(c)+'</option>';}).join('');
+    cs.value=cl.indexOf(cprev)>=0?cprev:'';
+    var hs=document.getElementById('hub'); var prev=hubWanted||hs.value; fillHubs(prev);
     renderBanner(); renderOverview(); updateButtons();
     showTab(openCard===true?'card':(openCard==='sum'||TAB==='sum')?'sum':TAB==='card'&&hs.value?'card':'ov', true);
     var p=OV.period; document.getElementById('status').textContent=monthLabel(p.month)+' · '+dmon(p.from)+' – '+dmon(p.to)+(OV.published?' · published':' · live');
   }catch(e){ if(e.denied) return noAccess(); fail(e,'the overview'); }
 }
+function cityVal(){ var c=document.getElementById('city'); return c?c.value:''; }
+function inCity(h){ var c=cityVal(); return !c||h.city===c; }
+function fillHubs(prev){ var hs=document.getElementById('hub'), L=(OV.hubs||[]).filter(inCity);
+  hs.innerHTML=L.map(function(h){return '<option value="'+esc(h.hub)+'">'+esc(h.hub)+' · '+esc(h.city)+'</option>';}).join('');
+  if(prev&&L.some(function(h){return h.hub===prev;})) hs.value=prev; }
+function onCity(){ if(!OV) return; var prev=document.getElementById('hub').value; fillHubs(prev); renderOverview();
+  if(TAB==='card'){ loadCard(); } if(TAB==='sum'){ var S=SUMS[document.getElementById('month').value]; if(S) renderSummary(S); } setHash(); }
 function onMonth(){ loadMonth(null,false); }
 function onHub(){ if(TAB==='card') loadCard(); setHash(); }
-function setHash(){ var ym=document.getElementById('month').value, h=document.getElementById('hub').value; try{ history.replaceState(null,'','#m='+ym+(TAB==='card'?'&hub='+encodeURIComponent(h)+'&v=card':(TAB==='sum'?'&v=sum':''))); }catch(e){} }
+function setHash(){ var ym=document.getElementById('month').value, h=document.getElementById('hub').value; try{ history.replaceState(null,'','#m='+ym+(cityVal()?'&city='+encodeURIComponent(cityVal()):'')+(TAB==='card'?'&hub='+encodeURIComponent(h)+'&v=card':(TAB==='sum'?'&v=sum':''))); }catch(e){} }
 function showTab(t,quiet){
   TAB=t; ['ov','card','sum'].forEach(function(x){ document.getElementById('tab-'+x).style.display=t===x?'':'none'; document.getElementById('tabbtn-'+x).className='tab'+(t===x?' active':''); });
   document.getElementById('hubwrap').style.display=t==='card'?'':'none'; updateButtons(); setHash();
@@ -208,7 +219,7 @@ function renderBanner(){
 // ---------- overview ----------
 function tgt(k){ var t=OV.targets&&OV.targets[k]; if(!t) return ''; return (t.direction==='low'?'≤':'≥')+Number(t.target).toFixed(t.decimals>0&&t.target%1?t.decimals:0)+(t.unit&&t.unit.indexOf(' ')!==0?t.unit:''); }
 function renderOverview(){
-  var hubs=(OV.hubs||[]).map(function(h){ var c=0,t=0; M.forEach(function(m){ var s=h.s&&h.s[m.k]; if(s){ t++; if(s==='on') c++; } }); return {h:h,count:c,total:t}; });
+  var hubs=(OV.hubs||[]).filter(inCity).map(function(h){ var c=0,t=0; M.forEach(function(m){ var s=h.s&&h.s[m.k]; if(s){ t++; if(s==='on') c++; } }); return {h:h,count:c,total:t}; });
   hubs.sort(function(a,b){ var k=SORT.k, av, bv; if(k==='hub'){ av=a.h.hub; bv=b.h.hub; return SORT.dir*(av<bv?-1:av>bv?1:0); } if(k==='crank'){ av=-((CR[a.h.hub]||{}).rank||99); bv=-((CR[b.h.hub]||{}).rank||99); if(av===bv){ av=-(a.h.rank||99); bv=-(b.h.rank||99);} return SORT.dir*(av-bv); } if(k==='sq'){ var qa=sqOf(a.h.hub), qb=sqOf(b.h.hub); av=qa?-qa.pct:-1e9; bv=qb?-qb.pct:-1e9; return SORT.dir*(av-bv); } if(k==='count'){ av=a.total>=3?a.count/a.total:-1; bv=b.total>=3?b.count/b.total:-1; if(av===bv){ av=-(a.h.rank||99); bv=-(b.h.rank||99);} } else if(k==='rank'){ av=-(a.h.rank||99); bv=-(b.h.rank||99); } else { av=num(a.h.v&&a.h.v[k]); bv=num(b.h.v&&b.h.v[k]); var low=OV.targets&&OV.targets[k]&&OV.targets[k].direction==='low'; if(av==null) av=-1e9; if(bv==null) bv=-1e9; if(low){ av=-av; bv=-bv; } } return SORT.dir*(av-bv); });
   var head='<thead><tr><th class="l" onclick="sortBy(\'hub\')">Hub</th><th onclick="sortBy(\'crank\')">Report card rank<span class="tg">against the targets</span></th>'+M.map(function(m){return '<th onclick="sortBy(\''+m.k+'\')">'+esc(m.col)+'<span class="tg">'+esc(tgt(m.k))+'</span></th>';}).join('')+'<th onclick="sortBy(\'sq\')">T2+T3 RR rate<span class="tg">not scored</span></th><th onclick="sortBy(\'count\')">On track<span class="tg">of the measures with data</span></th></tr></thead>';
   var rows=hubs.map(function(x){ var h=x.h;
@@ -251,7 +262,7 @@ function sqPoolOf(sq,hubs,city){ if(!sq) return null; var b=0,q=0; (hubs||[]).fo
 function chg(v,p,dec,low,suf){ if(v==null||p==null) return '<span class="dim">—</span>'; var d=v-p; if(Math.abs(d)<Math.pow(10,-dec)/2) return '<span class="trd eq">■ 0</span>'; var good=low?d<0:d>0; return '<span class="trd '+(good?'up':'dn')+'">'+(d>0?'▲ +':'▼ ')+f1(d,dec)+(suf==='%'?' pts':'')+'</span>'; }
 function renderSummary(S){
   var cur=S.cur, prv=S.prev, tg=cur.targets||{}, mon=monthLabel(cur.month), pmon=prv?monthLabel(prv.month).slice(0,3):'last month';
-  var cities=Object.keys(cur.city||{}).sort(), hubs=cur.hubs||[], R1=rankAll(cur), R0=rankAll(prv);
+  var cities=Object.keys(cur.city||{}).sort(), hubsAll=cur.hubs||[], hubs=hubsAll.filter(inCity), R1=rankAll(cur), R0=rankAll(prv);
   var rows=M.map(function(m){ var t=tg[m.k]||{}, low=t.direction==='low', nv=num(cur.network&&cur.network[m.k]), pv=prv?num(prv.network&&prv.network[m.k]):null;
       var withV=hubs.filter(function(h){return num(h.v&&h.v[m.k])!=null;}), on=withV.filter(function(h){return h.s&&h.s[m.k]==='on';}).length;
       var srt=withV.slice().sort(function(a,b){ var d=num(a.v[m.k])-num(b.v[m.k]); return low?d:-d; });
@@ -259,18 +270,18 @@ function renderSummary(S){
       return '<tr><td class="l"><b>'+esc(m.col)+'</b></td><td>'+esc(tgt(m.k)||'')+'</td><td class="s-'+st+'"><b>'+(nv==null?'—':f1(nv,m.dec)+m.suf)+'</b></td><td>'+chg(nv,pv,m.dec,low,m.suf)+'</td>'
         +cities.map(function(cn){ var v=num(cur.city[cn]&&cur.city[cn][m.k]); return '<td>'+(v==null?'—':f1(v,m.dec)+m.suf)+'</td>'; }).join('')
         +'<td>'+on+' / '+withV.length+'</td><td class="l">'+(srt[0]?esc(srt[0].hub)+' <span class="cs">'+f1(srt[0].v[m.k],m.dec)+m.suf+'</span>':'—')+'</td><td class="l">'+(srt.length>1?esc(srt[srt.length-1].hub)+' <span class="cs">'+f1(srt[srt.length-1].v[m.k],m.dec)+m.suf+'</span>':'—')+'</td></tr>'; }).join('');
-  var sqN=sqPoolOf(S.sq,hubs,null), sqP=sqPoolOf(S.sq_prev,prv?prv.hubs:null,null);
-  var sqRow='<tr><td class="l"><b>T2+T3 RR rate</b> <span class="cs">not scored</span></td><td>—</td><td><b>'+(sqN==null?'—':f1(sqN,1)+'%')+'</b></td><td>'+chg(sqN,sqP,1,true,'%')+'</td>'+cities.map(function(cn){ var v=sqPoolOf(S.sq,hubs,cn); return '<td>'+(v==null?'—':f1(v,1)+'%')+'</td>'; }).join('')+'<td>—</td>'
+  var sqN=sqPoolOf(S.sq,hubsAll,null), sqP=sqPoolOf(S.sq_prev,prv?prv.hubs:null,null);
+  var sqRow='<tr><td class="l"><b>T2+T3 RR rate</b> <span class="cs">not scored</span></td><td>—</td><td><b>'+(sqN==null?'—':f1(sqN,1)+'%')+'</b></td><td>'+chg(sqN,sqP,1,true,'%')+'</td>'+cities.map(function(cn){ var v=sqPoolOf(S.sq,hubsAll,cn); return '<td>'+(v==null?'—':f1(v,1)+'%')+'</td>'; }).join('')+'<td>—</td>'
      +(function(){ if(!S.sq) return '<td class="l">—</td><td class="l">—</td>'; var l=hubs.filter(function(h){var x=S.sq[h.hub]; return x&&x.bikes;}).map(function(h){var x=S.sq[h.hub]; return {hub:h.hub,v:100*x.t23/x.bikes};}).sort(function(a,b){return a.v-b.v;}); return '<td class="l">'+(l[0]?esc(l[0].hub)+' <span class="cs">'+f1(l[0].v,1)+'%</span>':'—')+'</td><td class="l">'+(l.length>1?esc(l[l.length-1].hub)+' <span class="cs">'+f1(l[l.length-1].v,1)+'%</span>':'—')+'</td>'; })()+'</tr>';
   var head='<tr><th class="l">Measure</th><th>Target</th><th>Network</th><th>vs '+esc(pmon)+'</th>'+cities.map(function(c){return '<th>'+esc(c)+'</th>';}).join('')+'<th>Hubs on track</th><th class="l">Best hub</th><th class="l">Worst hub</th></tr>';
-  var ranked=Object.keys(R1).map(function(k){return R1[k];}).sort(function(a,b){return a.rank-b.rank;});
+  var ranked=Object.keys(R1).map(function(k){return R1[k];}).filter(inCity).sort(function(a,b){return a.rank-b.rank;});
   function rl(list){ return list.map(function(x){ var p=R0[x.hub], mv=p?p.rank-x.rank:null; return '<tr><td class="l"><span class="rkp '+rkCls(x)+'" style="font-size:13px;min-width:34px">#'+x.rank+'</span> '+esc(x.hub)+' <span class="cs">'+esc(x.city)+'</span></td><td>'+Math.round(x.score)+'</td><td>'+x.count+' / '+x.total+'</td><td>'+(mv==null?'<span class="dim">new</span>':mv===0?'<span class="trd eq">■ same</span>':'<span class="trd '+(mv>0?'up':'dn')+'">'+(mv>0?'▲ up ':'▼ down ')+Math.abs(mv)+'</span>')+'</td></tr>'; }).join(''); }
   var rh='<tr><th class="l">Hub</th><th>Score</th><th>On track</th><th>Rank vs '+esc(pmon)+'</th></tr>';
   var onAll=0, cells=0; hubs.forEach(function(h){ M.forEach(function(m){ var s=h.s&&h.s[m.k]; if(s){cells++; if(s==='on') onAll++;} }); });
   var worstM=M.map(function(m){ var w=hubs.filter(function(h){return h.s&&h.s[m.k];}); return {m:m,off:w.filter(function(h){return h.s[m.k]!=='on';}).length,n:w.length}; }).sort(function(a,b){return (b.off/(b.n||1))-(a.off/(a.n||1));});
   var line='Across '+ranked.length+' ranked hubs, <b>'+onAll+' of '+cells+'</b> hub measures are on track ('+(cells?Math.round(100*onAll/cells):0)+'%). Weakest areas: <b>'+esc(worstM[0].m.col)+'</b> ('+worstM[0].off+' of '+worstM[0].n+' hubs below target) and <b>'+esc(worstM[1].m.col)+'</b> ('+worstM[1].off+' of '+worstM[1].n+'). '
     +(ranked[0]?'Best hub: <b>'+esc(ranked[0].hub)+'</b>. ':'')+(ranked.length>1?'Lowest: <b>'+esc(ranked[ranked.length-1].hub)+'</b>.':'');
-  document.getElementById('sum').innerHTML='<div class="sm"><div class="rc-top">Bounce · Service Operations · Monthly Hub Report Card</div><h2>Network summary · '+esc(mon)+'</h2><div class="muted">'+(cur.published?'Published figures (frozen)':'Live figures, month in progress')+' · compared with '+esc(prv?monthLabel(prv.month):'—')+(prv&&!prv.published?' (not published, live figures)':'')+'</div>'
+  document.getElementById('sum').innerHTML='<div class="sm"><div class="rc-top">Bounce · Service Operations · Monthly Hub Report Card</div><h2>Network summary · '+esc(mon)+(cityVal()?' · '+esc(cityVal())+' hubs':'')+'</h2><div class="muted">'+(cur.published?'Published figures (frozen)':'Live figures, month in progress')+' · compared with '+esc(prv?monthLabel(prv.month):'—')+(prv&&!prv.published?' (not published, live figures)':'')+'</div>'
     +'<p class="sline">'+line+'</p>'
     +'<h3>Every measure: network, cities and change from last month</h3><table><thead>'+head+'</thead><tbody>'+rows+sqRow+'</tbody></table>'
     +'<div class="grid2"><div><h3>Top 3 hubs</h3><table><thead>'+rh+'</thead><tbody>'+rl(ranked.slice(0,3))+'</tbody></table></div><div><h3>Bottom 3 hubs</h3><table><thead>'+rh+'</thead><tbody>'+rl(ranked.slice(-3).reverse())+'</tbody></table></div></div>'
