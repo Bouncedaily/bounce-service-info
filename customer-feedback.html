@@ -274,6 +274,7 @@ function hoCell(r){   // HO approval TAT of the matched job card: total minutes 
   var tip='Sent to HO '+r.ho_cycles+(r.ho_cycles===1?' time':' times')+(r.ho_cycles>1&&r.ho_last_tat_min!=null?' \u00b7 the last one took '+fmtHoMin(r.ho_last_tat_min):'')+(pend?' \u00b7 the last one is still waiting for HO':'');
   return '<td class="num" style="font-weight:600;color:'+col+'" title="'+esc(tip)+'">'+(pend?'Pending':fmtHoMin(t))+'</td>';
 }
+function maskNum(n){ n=String(n==null?'':n).replace(/\s+/g,''); return n.length>4?'\u2022\u2022\u2022\u2022'+n.slice(-4):(n||'\u2014'); }
 function renderRaw(raw,total){
   var el=document.getElementById('raw');
   document.getElementById('raw-count').textContent=(total||0)+' feedback'+(total>3000?' (showing latest 3000)':'');
@@ -282,7 +283,7 @@ function renderRaw(raw,total){
     return '<tr><td>'+esc(r.city)+'</td><td>'+esc(r.hub)+'</td><td>'+esc(TYPE[r.submission_type]||r.submission_type||'')+'</td>'+
       '<td class="num"><span class="rpill" style="background:'+rBg(r.rating)+';color:'+rColor(r.rating)+'">'+r.rating+'</span></td>'+
       '<td class="wrap-c">'+esc(r.comment||'')+'</td><td>'+esc(r.submitted_at)+'</td>'+
-      '<td>'+esc(r.reg_number||'—')+'</td><td>'+esc(r.rider_name||'—')+'</td><td>'+esc(r.rider_number||'—')+'</td>'+
+      '<td>'+esc(r.reg_number||'—')+'</td><td>'+esc(r.rider_name||'—')+'</td><td>'+esc(maskNum(r.rider_number))+'</td>'+
       '<td>'+esc(r.job_card_number||'—')+'</td><td>'+esc(r.inflow_at||'—')+'</td><td>'+esc(r.repaired_at||'—')+'</td><td class="num">'+(r.tat_minutes!=null?r.tat_minutes:'—')+'</td>'+hoCell(r)+'</tr>';
   }).join('');
   el.innerHTML='<table><thead><tr><th>City</th><th>Hub</th><th>Submission Type</th><th class="num">Rating</th><th>Comment</th><th title="When the rider submitted the feedback">Submitted</th><th>Reg Number</th><th>Rider Name</th><th>Rider Number</th><th>Job Card No.</th><th title="When the bike was submitted for repair and came into the hub: the start of the matched job card. It is the same moment as the Inflow time in the Outflow bike list on the OOS dashboard">Inflow time</th><th title="When the bike was repaired (ready): the end time of the matched job card. It is the same moment as the Date &amp; Time in the Outflow bike list on the OOS dashboard">Repaired time</th><th class="num">TAT (mins)</th><th class="num" title="Total time HO took to respond, added up over every approval request on this job card (hover a value to see how many times it was sent). Green up to 30 min, amber up to 90, red above, as on the HO Approval dashboard">HO approval TAT</th></tr></thead><tbody>'+rows+'</tbody></table>';
