@@ -47,7 +47,7 @@
     txt = el.querySelector('.bb-txt');
     document.body.appendChild(bar); document.body.appendChild(el);
     if (!window.bounceLoaderHTML) {   // load the tyre artwork if the page didn't include it
-      var ls = document.createElement('script'); ls.src = 'bounce-loader.js?v=5'; ls.onload = scanBlanks; document.head.appendChild(ls);
+      var ls = document.createElement('script'); ls.src = 'bounce-loader.js?v=6'; ls.onload = scanBlanks; document.head.appendChild(ls);
     }
   }
   // Rolling tyre inside every blank panel (empty chart / table body) while data loads.
@@ -89,9 +89,9 @@
   function show() {
     build(); if (!el) { document.addEventListener('DOMContentLoaded', show); return; }
     if (failed) return;
-    shown = true; el.classList.remove('err'); setText('Loading data…');
-    bar.classList.add('on'); el.classList.add('on'); if (!phTimer) { scanBlanks(); phTimer = setInterval(scanBlanks, 700); }
-    slowTimers.push(setTimeout(function () { if (shown) setText('Still loading — the database is slow right now…'); }, 15000));
+    // the tyre in each table / panel already shows loading, so no top pill or bar at first; only warn if it drags on
+    shown = true; el.classList.remove('err'); if (!phTimer) { scanBlanks(); phTimer = setInterval(scanBlanks, 700); }
+    slowTimers.push(setTimeout(function () { if (shown) { setText('Still loading — the database is slow right now…'); el.classList.add('on'); } }, 15000));
     slowTimers.push(setTimeout(function () { if (shown) setText('Still loading — this is taking much longer than usual…'); }, 60000));
   }
   function hide() {
