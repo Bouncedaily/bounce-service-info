@@ -14,7 +14,7 @@
 
   var inflight = 0, showTimer = null, slowTimers = [], shown = false, failed = false;
   var pageStart = Date.now(), firstIdleAt = 0, lastAction = 0;
-  var el = null, bar = null, txt = null, tyre = null;
+  var el = null, bar = null, txt = null;
 
   ['pointerdown', 'keydown', 'change'].forEach(function (ev) {
     window.addEventListener(ev, function () { lastAction = Date.now(); }, true);
@@ -46,23 +46,51 @@
     el.innerHTML = '<span class="bb-dot"></span><span class="bb-txt"></span>';
     txt = el.querySelector('.bb-txt');
     document.body.appendChild(bar); document.body.appendChild(el);
-    // rolling tyre card: a floating, click-through card shown whenever data is loading, on every page
-    tyre = document.createElement('div'); tyre.id = 'bb-tyre'; tyre.setAttribute('data-noloader', '');
-    var css2 = '#bb-tyre{position:fixed;top:52px;left:50%;transform:translateX(-50%);z-index:2147483645;display:none;pointer-events:none;background:rgba(255,255,255,.94);color:#0f172a;border:1px solid #e5e7eb;border-radius:14px;padding:8px 14px 4px;box-shadow:0 6px 20px rgba(15,23,42,.12)}#bb-tyre.on{display:block}@media (prefers-color-scheme:dark){#bb-tyre{background:rgba(15,23,42,.94);color:#e2e8f0;border-color:#334155}}@media print{#bb-tyre{display:none!important}}';
-    var st2 = document.createElement('style'); st2.textContent = css2; document.head.appendChild(st2);
-    document.body.appendChild(tyre);
     if (!window.bounceLoaderHTML) {   // load the tyre artwork if the page didn't include it
-      var ls = document.createElement('script'); ls.src = 'bounce-loader.js?v=2'; ls.onload = fillTyre; document.head.appendChild(ls);
-    } else fillTyre();
+      var ls = document.createElement('script'); ls.src = 'bounce-loader.js?v=3'; ls.onload = scanBlanks; document.head.appendChild(ls);
+    }
   }
-  function fillTyre() { if (tyre && window.bounceLoaderHTML && !tyre.firstChild) tyre.innerHTML = window.bounceLoaderHTML(); }
+  // Rolling tyre inside every blank panel (empty chart / table body) while data loads.
+  var phTimer = null, phEls = [];
+  function blank(e) {
+    if (e.offsetHeight < 120 || e.offsetWidth < 220 || /^(SCRIPT|STYLE|SELECT|TEXTAREA|INPUT|BUTTON)$/.test(e.tagName)) return false;
+    if (e.id === 'bb-pill' || e.id === 'bb-bar' || e.closest('[data-noloader],.bl-wrap,.bb-ph')) return false;
+    if ((e.innerText || '').trim()) return false;
+    return !e.querySelector('img,input,select,button,iframe,video');
+  }
+  function scanBlanks() {
+    if (!shown || !window.bounceLoaderHTML) return;
+    var root = document.querySelector('main,#app,.main,.content') || document.body;
+    var all = root.querySelectorAll('div,section,canvas,svg,tbody,table'), found = [];
+    all.forEach(function (e) {
+      if (e.closest('.bb-ph') || found.some(function (f) { return f.contains(e); })) return;
+      if (e.parentNode && e.parentNode !== document.body && blank(e)) found.push(e);
+    });
+    phEls.forEach(function (e) { if (found.indexOf(e) < 0) dropPh(e); });
+    found.forEach(function (e) {
+      if (e.__bbph) return;
+      var host = (e.tagName === 'CANVAS' || e.tagName === 'SVG' || e.tagName === 'svg' || e.tagName === 'TBODY' || e.tagName === 'TABLE') ? e.parentNode : e;
+      if (host.__bbph) return;
+      var d = document.createElement('div'); d.className = 'bb-ph'; d.setAttribute('data-noloader', '');
+      d.style.cssText = 'position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:5';
+      d.innerHTML = window.bounceLoaderHTML();
+      var cs = getComputedStyle(host); if (cs.position === 'static') { host.__bbpos = 1; host.style.position = 'relative'; }
+      host.appendChild(d); host.__bbph = d; phEls.push(host);
+    });
+  }
+  function dropPh(e) {
+    if (e.__bbph && e.__bbph.parentNode) e.__bbph.parentNode.removeChild(e.__bbph);
+    if (e.__bbpos) e.style.position = '';
+    e.__bbph = null; e.__bbpos = 0; phEls = phEls.filter(function (x) { return x !== e; });
+  }
+  function clearPh() { phEls.slice().forEach(dropPh); clearInterval(phTimer); phTimer = null; }
 
   function setText(t) { build(); if (txt) txt.textContent = t; }
   function show() {
     build(); if (!el) { document.addEventListener('DOMContentLoaded', show); return; }
     if (failed) return;
     shown = true; el.classList.remove('err'); setText('Loading data…');
-    bar.classList.add('on'); el.classList.add('on'); fillTyre(); if (tyre) tyre.classList.add('on');
+    bar.classList.add('on'); el.classList.add('on'); if (!phTimer) { scanBlanks(); phTimer = setInterval(scanBlanks, 700); }
     slowTimers.push(setTimeout(function () { if (shown) setText('Still loading — the database is slow right now…'); }, 15000));
     slowTimers.push(setTimeout(function () { if (shown) setText('Still loading — this is taking much longer than usual…'); }, 60000));
   }
@@ -70,12 +98,12 @@
     clearTimeout(showTimer); showTimer = null;
     slowTimers.forEach(clearTimeout); slowTimers = [];
     shown = false;
-    if (bar) bar.classList.remove('on'); if (tyre) tyre.classList.remove('on');
+    if (bar) bar.classList.remove('on'); clearPh();
     if (el && !failed) el.classList.remove('on');
   }
   function fail() {
     failed = true; hide(); build(); if (!el) return;
-    el.classList.add('on', 'err'); if (tyre) tyre.classList.remove('on');
+    el.classList.add('on', 'err'); clearPh();
     txt.innerHTML = 'Some data didn’t load (the database is busy). <button type="button">Reload</button>';
     txt.querySelector('button').onclick = function () { location.reload(); };
   }
