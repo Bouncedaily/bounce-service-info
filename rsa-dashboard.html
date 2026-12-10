@@ -123,16 +123,16 @@ function chart(rows,series,opt){
   opt=opt||{};var W=640,H=200,pl=48,pr=12,pt=14,pb=28;
   var all=[];series.forEach(s=>rows.forEach(r=>{if(r[s.key]!=null)all.push(Number(r[s.key]));}));
   var mx=Math.max.apply(null,all.concat([opt.target||0,opt.minMax||1]));if(opt.max)mx=opt.max;
-  var bw=(W-pl-pr)/rows.length;
+  mx=mx*1.12;var bw=(W-pl-pr)/rows.length;
   function Y(v){return pt+(H-pt-pb)*(1-v/mx);}
   var f=opt.fmt||n0,s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img">';
   for(var g=0;g<=3;g++){var y=pt+(H-pt-pb)*g/3;s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="#e2e8f0"/><text x="'+(pl-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="10" fill="#64748b">'+f(mx*(1-g/3))+'</text>';}
   if(opt.line){
     series.forEach(se=>{var pts=[];rows.forEach((r,i)=>{if(r[se.key]!=null)pts.push([pl+bw*i+bw/2,Y(Number(r[se.key])),i]);});
       s+='<polyline fill="none" stroke="'+se.color+'" stroke-width="2.5" points="'+pts.map(p=>p[0]+','+p[1]).join(' ')+'"/>';
-      pts.forEach(p=>{var part=rows[p[2]].partial;s+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.5" fill="'+(part?'#fff':se.color)+'" stroke="'+se.color+'" stroke-width="2"><title>'+esc(rows[p[2]].lbl)+(part?' (so far)':'')+' · '+esc(se.name||'')+': '+f(rows[p[2]][se.key])+'</title></circle>';});});
+      pts.forEach(p=>{var part=rows[p[2]].partial;s+='<text x="'+p[0]+'" y="'+(p[1]+(se.below?16:-8))+'" text-anchor="middle" font-size="10.5" font-weight="700" fill="'+se.color+'">'+f(rows[p[2]][se.key])+'</text>';s+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.5" fill="'+(part?'#fff':se.color)+'" stroke="'+se.color+'" stroke-width="2"><title>'+esc(rows[p[2]].lbl)+(part?' (so far)':'')+' · '+esc(se.name||'')+': '+f(rows[p[2]][se.key])+'</title></circle>';});});
   }else{
-    var se=series[0];rows.forEach((r,i)=>{var v=Number(r[se.key]||0),h=(H-pt-pb)*v/mx;s+='<rect x="'+(pl+bw*i+bw*.2)+'" y="'+(H-pb-h)+'" width="'+(bw*.6)+'" height="'+h+'" rx="3" fill="'+se.color+'" '+(r.partial?'fill-opacity=".45" stroke="'+se.color+'" stroke-dasharray="3 2"':'')+'><title>'+esc(r.lbl)+(r.partial?' (so far)':'')+': '+f(v)+'</title></rect>';});
+    var se=series[0];rows.forEach((r,i)=>{var v=Number(r[se.key]||0),h=(H-pt-pb)*v/mx;s+='<rect x="'+(pl+bw*i+bw*.2)+'" y="'+(H-pb-h)+'" width="'+(bw*.6)+'" height="'+h+'" rx="3" fill="'+se.color+'" '+(r.partial?'fill-opacity=".45" stroke="'+se.color+'" stroke-dasharray="3 2"':'')+'><title>'+esc(r.lbl)+(r.partial?' (so far)':'')+': '+f(v)+'</title></rect><text x="'+(pl+bw*i+bw/2)+'" y="'+(H-pb-h-5)+'" text-anchor="middle" font-size="10.5" font-weight="700" fill="#334155">'+f(v)+'</text>';});
   }
   if(opt.target!=null){var ty=Y(opt.target);s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+ty+'" y2="'+ty+'" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="6 4"/><text x="'+(W-pr)+'" y="'+(ty-4)+'" text-anchor="end" font-size="10" fill="#16a34a" font-weight="700">target '+f(opt.target)+'</text>';}
   rows.forEach((r,i)=>{s+='<text x="'+(pl+bw*i+bw/2)+'" y="'+(H-9)+'" text-anchor="middle" font-size="10" fill="#64748b">'+esc(r.lbl)+(r.partial?'*':'')+'</text>';});
@@ -163,7 +163,7 @@ function viewOv(){
      '<div class="card"><div class="card-hd"><h2>Tickets as % of fleet</h2><span class="sub">tickets ÷ bikes deployed that month</span></div><div class="card-bd">'+chart(tr.filter(r=>r.rsa!=null),[{key:'rsa',color:'#dc2626',name:'% of fleet'}],{line:true,fmt:v=>v.toFixed(1)+'%'})+'</div></div>'+
      '<div class="card"><div class="card-hd"><h2>Median first response</h2><span class="sub">minutes · target 3</span></div><div class="card-bd">'+chart(tr,[{key:'resp',color:'#dc2626',name:'Median response'}],{line:true,target:3,minMax:4,fmt:v=>v.toFixed(1)})+'</div></div>'+
      '<div class="card"><div class="card-hd"><h2>Median time to close</h2><span class="sub">minutes, working hours · target 60</span></div><div class="card-bd">'+chart(tr,[{key:'close',color:'#dc2626',name:'Median close'}],{line:true,target:60,fmt:v=>n0(v)})+'</div></div>'+
-     '<div class="card"><div class="card-hd"><h2>Service levels met</h2><span class="sub">% of tickets within target</span></div><div class="card-bd">'+chart(tr,[{key:'rs',color:'#2563eb',name:'Responded within 3 min'},{key:'cs',color:'#dc2626',name:'Closed within 60 min'}],{line:true,max:100,fmt:v=>v.toFixed(0)+'%'})+'</div>'+legend([['Responded within 3 min','#2563eb'],['Closed within 60 min','#dc2626']])+'</div>'+
+     '<div class="card"><div class="card-hd"><h2>Service levels met</h2><span class="sub">% of tickets within target</span></div><div class="card-bd">'+chart(tr,[{key:'rs',color:'#2563eb',name:'Responded within 3 min'},{key:'cs',color:'#dc2626',name:'Closed within 60 min',below:1}],{line:true,max:100,fmt:v=>v.toFixed(0)+'%'})+'</div>'+legend([['Responded within 3 min','#2563eb'],['Closed within 60 min','#dc2626']])+'</div>'+
      '<div class="card"><div class="card-hd"><h2>Pulled for hub repair</h2><span class="sub">% of tickets</span></div><div class="card-bd">'+chart(tr,[{key:'hub',color:'#dc2626',name:'Pulled to hub'}],{line:true,fmt:v=>v.toFixed(0)+'%'})+'</div></div></div>';
   h+='<div class="note">'+(hasPart?'* The latest month is still running, so it is shown as a daily average (hollow marker or dashed bar); “% of fleet” for it is projected to a full month. ':'')+'Mar–May have little or no close-time and porter data recorded, so read those months with care.</div>';
   return h;
