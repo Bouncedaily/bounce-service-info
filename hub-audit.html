@@ -638,6 +638,20 @@ async function saveEditedAudit(){
   if(btn){btn.disabled=true;btn.textContent='Saving…';}
   try{
     recompute();
+    // 0) save the score FIRST (10 Dec 2026). The database lets only admins change a submitted audit's score; if it
+    //    refuses, stop here so answers, CAPAs and score never disagree (Yeshwanthpur 8 Dec: answers saved, score refused).
+    try{
+      await api('audits?id=eq.'+auditId,{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify({
+        overall_score:STATE._score,rating:STATE._rating,risk_score:STATE._risk,risk_band:STATE._riskBand,
+        overall_comments:(document.getElementById('overall-comments')||{}).value||null,
+        hub_incharge_ack:!!(document.getElementById('ack-chk')||{}).checked,
+        hub_incharge_name:(document.getElementById('ack-name')||{}).value||null
+      })});
+    }catch(e){
+      throw new Error(/immutable|not permitted/i.test(e.message)
+        ? 'Only an admin can change a submitted audit. Nothing was saved.'
+        : e.message+' (nothing was saved)');
+    }
     const origPayload=STATE._origPayload;
     const origRespByCp={}; if(origPayload)(origPayload.responses||[]).forEach(r=>{origRespByCp[r.checkpoint_id]=r.response;});
 
@@ -733,14 +747,7 @@ async function saveEditedAudit(){
     }
     if(newCapas.length)await api('capa_items',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify(newCapas)});
 
-    // 5) recompute + patch audits row
-    recompute();
-    await api('audits?id=eq.'+auditId,{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify({
-      overall_score:STATE._score,rating:STATE._rating,risk_score:STATE._risk,risk_band:STATE._riskBand,
-      overall_comments:(document.getElementById('overall-comments')||{}).value||null,
-      hub_incharge_ack:!!(document.getElementById('ack-chk')||{}).checked,
-      hub_incharge_name:(document.getElementById('ack-name')||{}).value||null
-    })});
+    // 5) the audits row (score, rating, risk, comments, acknowledgement) was saved first, in step 0
 
     // 6) log the edit
     try{await api('audit_events',{method:'POST',headers:{'Prefer':'return=minimal'},body:JSON.stringify({event_type:'edited_post_submission',actor_id:ME.id,related_audit_id:auditId,details:{new_capas:newCapas.length,new_score:STATE._score,new_rating:STATE._rating,new_risk_band:STATE._riskBand}})});}catch(e){}
