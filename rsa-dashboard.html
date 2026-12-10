@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<script src="auth-guard.js"></script>
+<script src="error-log.js"></script><meta charset="UTF-8">
+<script src="bounce-busy.js?v=6"></script><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RSA Dashboard</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--border:#e2e8f0;--border2:#cbd5e1;--text:#0f172a;--text2:#334155;--muted:#64748b;--red:#dc2626;--red-dark:#b91c1c;--blue:#2563eb;--green:#16a34a;--amber:#d97706;--font:'Inter',system-ui,-apple-system,sans-serif;--shadow:0 1px 2px rgba(15,23,42,.04),0 1px 8px rgba(15,23,42,.03)}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;height:100%;overflow-y:auto;background:var(--bg);color:var(--text);font-family:var(--font);font-size:13px;-webkit-font-smoothing:antialiased}
+.wrap{padding:24px 28px 40px;max-width:1400px;margin:0 auto}
+.pagehd{display:flex;align-items:center;gap:12px;margin-bottom:4px}
+.pagehd .icon{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,var(--red),var(--red-dark));display:flex;align-items:center;justify-content:center;color:#fff;font-size:18px}
+h1{font-size:21px;margin:0;font-weight:800}
+.psub{color:var(--muted);font-size:12.5px;margin:6px 0 18px;line-height:1.5}
+.filters{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 18px;margin-bottom:18px;box-shadow:var(--shadow)}
+.fg{display:flex;flex-direction:column;gap:5px}
+.fg label{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700}
+.fg input,.fg select{padding:7px 10px;border:1px solid var(--border2);border-radius:8px;font-size:13px;font-family:inherit;background:#fff}
+.quick{display:flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;height:34px}
+.quick button{padding:0 12px;border:none;border-right:1px solid var(--border);font-size:12px;font-family:inherit;cursor:pointer;background:#fff;color:var(--text)}
+.quick button:last-child{border-right:none}
+.quick button.on{background:var(--red);color:#fff;font-weight:600}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px;flex-wrap:wrap}
+.tab{padding:9px 14px;border:none;background:none;font-size:13px;font-family:inherit;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
+.tab.on{color:var(--red);border-bottom-color:var(--red)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;margin-bottom:16px;overflow:hidden;box-shadow:var(--shadow)}
+.card-hd{padding:12px 18px;border-bottom:1px solid var(--border);display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.card-hd h2{margin:0;font-size:13.5px;font-weight:700}
+.card-hd .sub{color:var(--muted);font-size:11.5px}
+.card-bd{padding:14px 18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow)}
+.kpi .l{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700}
+.kpi .v{font-size:26px;font-weight:800;margin:6px 0 2px;letter-spacing:-.01em}
+.kpi .d{font-size:11.5px;color:var(--muted)}
+.good{color:var(--green);font-weight:700}.bad{color:var(--red);font-weight:700}.flat{color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{padding:9px 14px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+th{background:#f8fafc;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.04em;font-weight:700}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.tw{overflow-x:auto}
+.bar{display:inline-block;height:8px;border-radius:4px;background:var(--red);vertical-align:middle;min-width:2px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}.wrap{padding:16px}}
+.empty{padding:36px;text-align:center;color:var(--muted)}
+.note{font-size:11.5px;color:var(--muted);padding:10px 18px;border-top:1px solid var(--border)}
+svg text{font-family:inherit}
+</style></head><body>
+<div class="wrap">
+<div class="pagehd"><div class="icon"><i class="ti ti-lifebuoy"></i></div><h1>RSA Dashboard</h1></div>
+<div class="psub">Roadside assistance for leadership: how much, how fast, what breaks, what it costs, and who is handling it. <span id="fresh"></span></div>
+
+<div class="filters">
+  <div class="fg"><label>Quick range</label><div class="quick" id="quick">
+    <button data-r="7">7 days</button><button data-r="30" class="on">30 days</button><button data-r="mtd">This month</button><button data-r="lm">Last month</button></div></div>
+  <div class="fg"><label>From</label><input type="date" id="f-from"></div>
+  <div class="fg"><label>To</label><input type="date" id="f-to"></div>
+  <div class="fg"><label>City</label><select id="f-city"><option value="">All cities</option></select></div>
+  <div class="fg" style="margin-left:auto"><span id="cmp" style="color:var(--muted);font-size:11.5px"></span></div>
+</div>
+
+<div class="tabs" id="tabs">
+  <button class="tab on" data-t="ov">Overview &amp; trend</button>
+  <button class="tab" data-t="fl">Faults &amp; RNR</button>
+  <button class="tab" data-t="pc">Porter cost</button>
+  <button class="tab" data-t="tm">Technician &amp; HO team</button>
+</div>
+<div id="body"><div class="empty"></div></div>
+</div>
+<script>
+const SB='https://fuslpeyhpmofzijrotkb.supabase.co';
+const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ1c2xwZXlocG1vZnppanJvdGtiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg3NDg0NDgsImV4cCI6MjA5NDMyNDQ0OH0.IGtWV-bus0Tc1i3z7hWuFZEda06q8L31YyBgiOFujbs';
+const HDR={apikey:ANON,Authorization:'Bearer '+ANON};
+const CITY_NAME={BLR:'Bangalore',NCR:'NCR',HYD:'Hyderabad',MUM:'Mumbai',CHN:'Chennai'};
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+let D=null,TAB='ov',CITIES_DONE=false;
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function ist(){return new Date(Date.now()+5.5*3600*1000);}
+function iso(d){return d.toISOString().slice(0,10);}
+function fd(s){var p=String(s).slice(0,10).split('-');return p[2]+' '+MON[+p[1]-1]+' '+p[0];}
+function fm(m){var p=m.split('-');return MON[+p[1]-1]+' '+String(p[0]).slice(2);}
+function n0(x){return x==null?'—':Number(x).toLocaleString('en-IN',{maximumFractionDigits:0});}
+function p1(x){return x==null?'—':Number(x).toFixed(1)+'%';}
+function inr(x){x=Number(x||0);if(x>=1e7)return '₹'+(x/1e7).toFixed(2)+' Cr';if(x>=1e5)return '₹'+(x/1e5).toFixed(2)+' L';return '₹'+n0(x);}
+function mins(x){if(x==null)return '—';x=Number(x);return x>=120?(x/60).toFixed(1)+' h':n0(x)+' min';}
+/* delta vs previous period; good = which direction is good */
+function delta(cur,prv,good,fmt,unit){
+  if(cur==null||prv==null)return '<span class="flat">no earlier period</span>';
+  var d=cur-prv; if(Math.abs(d)<0.05)return '<span class="flat">same as before</span>';
+  var up=d>0,ok=good==='up'?up:!up; if(good==='none')ok=null;
+  var cls=ok==null?'flat':(ok?'good':'bad');
+  return '<span class="'+cls+'">'+(up?'▲ ':'▼ ')+(fmt?fmt(Math.abs(d)):Math.abs(d).toFixed(1))+(unit||'')+'</span> vs earlier';
+}
+function kpi(l,v,d){return '<div class="kpi"><div class="l">'+l+'</div><div class="v">'+v+'</div><div class="d">'+d+'</div></div>';}
+function empty(t){return '<div class="empty">'+t+'</div>';}
+
+/* ---- tiny SVG line / bar chart ---- */
+function chart(rows,key,opt){
+  opt=opt||{};var W=640,H=190,pl=46,pr=12,pt=14,pb=26;
+  var vals=rows.map(r=>r[key]==null?0:Number(r[key]));var mx=Math.max.apply(null,vals.concat([1]));
+  var bw=(W-pl-pr)/rows.length;var s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img">';
+  for(var g=0;g<=3;g++){var y=pt+(H-pt-pb)*g/3;s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+y+'" y2="'+y+'" stroke="#e2e8f0"/><text x="'+(pl-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="10" fill="#64748b">'+(opt.fmt?opt.fmt(mx*(1-g/3)):n0(mx*(1-g/3)))+'</text>';}
+  if(opt.line){var pts=rows.map((r,i)=>[pl+bw*i+bw/2,pt+(H-pt-pb)*(1-vals[i]/mx)]);
+    s+='<polyline fill="none" stroke="#dc2626" stroke-width="2.5" points="'+pts.map(p=>p.join(',')).join(' ')+'"/>';
+    pts.forEach((p,i)=>{s+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="3.5" fill="#dc2626"><title>'+esc(rows[i].lbl)+': '+(opt.fmt?opt.fmt(vals[i]):n0(vals[i]))+'</title></circle>';});
+  }else{rows.forEach((r,i)=>{var h=(H-pt-pb)*vals[i]/mx;s+='<rect x="'+(pl+bw*i+bw*.2)+'" y="'+(H-pb-h)+'" width="'+(bw*.6)+'" height="'+h+'" rx="3" fill="#dc2626"><title>'+esc(r.lbl)+': '+(opt.fmt?opt.fmt(vals[i]):n0(vals[i]))+'</title></rect>';});}
+  rows.forEach((r,i)=>{s+='<text x="'+(pl+bw*i+bw/2)+'" y="'+(H-8)+'" text-anchor="middle" font-size="10" fill="#64748b">'+esc(r.lbl)+'</text>';});
+  return s+'</svg>';
+}
+
+/* ---- tabs ---- */
+function viewOv(){
+  var c=D.kpi.find(k=>k.per==='cur')||{},p=D.kpi.find(k=>k.per==='prv')||{};
+  var h='<div class="kpis">'+
+   kpi('Tickets',n0(c.tickets),delta(c.tickets,p.tickets,'none',n0))+
+   kpi('Bikes needing help',n0(c.bikes),delta(c.bikes,p.bikes,'none',n0))+
+   kpi('Fixed without a hub visit',p1(100-(c.hub_pct||0)),delta(100-(c.hub_pct||0),100-(p.hub_pct||0),'up',null,' pts'))+
+   kpi('Pulled for hub repair',p1(c.hub_pct),delta(c.hub_pct,p.hub_pct,'down',null,' pts'))+
+   kpi('Median first response',c.med_resp==null?'—':c.med_resp+' min',delta(c.med_resp,p.med_resp,'down',null,' min'))+
+   kpi('Responded within 3 min',p1(c.resp_sla_pct),delta(c.resp_sla_pct,p.resp_sla_pct,'up',null,' pts'))+
+   kpi('Closed within 60 min',p1(c.close_sla_pct),delta(c.close_sla_pct,p.close_sla_pct,'up',null,' pts'))+
+   kpi('Same bike again in 7 days',p1(c.repeat7_pct),delta(c.repeat7_pct,p.repeat7_pct,'down',null,' pts'))+
+   kpi('Rider rating (1–5)',c.fb_avg==null?'—':c.fb_avg,'from '+n0(c.fb_n)+' ratings')+
+  '</div>';
+  var tr=(D.trend||[]).map(t=>({lbl:fm(t.m),tickets:t.tickets,rsa:t.bikes?100*t.tickets/t.bikes:null,hub:t.hub_pct,close:t.med_close}));
+  h+='<div class="grid2"><div class="card"><div class="card-hd"><h2>Tickets per month</h2></div><div class="card-bd">'+chart(tr,'tickets')+'</div></div>'+
+     '<div class="card"><div class="card-hd"><h2>Tickets as % of fleet</h2><span class="sub">tickets ÷ bikes deployed that month</span></div><div class="card-bd">'+chart(tr.filter(r=>r.rsa!=null),'rsa',{line:true,fmt:v=>v.toFixed(1)+'%'})+'</div></div>'+
+     '<div class="card"><div class="card-hd"><h2>Pulled for hub repair</h2><span class="sub">% of tickets</span></div><div class="card-bd">'+chart(tr,'hub',{line:true,fmt:v=>v.toFixed(0)+'%'})+'</div></div>'+
+     '<div class="card"><div class="card-hd"><h2>Median time to close</h2><span class="sub">minutes</span></div><div class="card-bd">'+chart(tr,'close',{line:true,fmt:v=>n0(v)})+'</div></div></div>';
+  h+='<div class="note">Early months (Mar–May) have little or no close-time and porter data recorded, so read those with care. Months show full calendar months up to the end of the chosen range.</div>';
+  return h;
+}
+function viewFl(){
+  var f=D.faults||[],c=D.kpi.find(k=>k.per==='cur')||{};var mx=Math.max.apply(null,f.map(x=>x.n).concat([1]));
+  var h='<div class="kpis">'+kpi('No real fault (RNR / running good)',p1(c.rnr_pct),'of tickets in this range')+kpi('Resolved on call',p1(c.on_call_pct),'no visit, no pull')+kpi('Fixed on site',p1(c.site_pct),'technician went to the bike')+'</div>';
+  h+='<div class="card"><div class="card-hd"><h2>Top faults</h2><span class="sub">share of tickets, and how often the bike had to be pulled to a hub</span></div><div class="tw"><table><thead><tr><th>Fault</th><th class="num">Tickets</th><th class="num">Share</th><th></th><th class="num">Pulled to hub</th><th class="num">Porter cost</th></tr></thead><tbody>'+
+   (f.length?f.map(x=>'<tr><td>'+esc(x.fault)+'</td><td class="num">'+n0(x.n)+'</td><td class="num">'+p1(x.pct)+'</td><td><span class="bar" style="width:'+Math.round(120*x.n/mx)+'px"></span></td><td class="num">'+x.hub_pct+'%</td><td class="num">'+inr(x.porter)+'</td></tr>').join(''):'<tr><td colspan="6">'+empty('No tickets in this range')+'</td></tr>')+
+   '</tbody></table></div></div>';
+  var r=D.repeaters||[];
+  h+='<div class="card"><div class="card-hd"><h2>Bikes with 3 or more tickets</h2><span class="sub">in this range</span></div><div class="tw"><table><thead><tr><th>Bike</th><th>City</th><th class="num">Tickets</th><th>Latest fault</th></tr></thead><tbody>'+
+   (r.length?r.map(x=>'<tr><td>'+esc(x.reg_number)+'</td><td>'+esc(x.city)+'</td><td class="num">'+x.n+'</td><td>'+esc(x.last_fault)+'</td></tr>').join(''):'<tr><td colspan="4">'+empty('No bike came up 3 or more times')+'</td></tr>')+'</tbody></table></div></div>';
+  return h;
+}
+function viewPc(){
+  var c=D.kpi.find(k=>k.per==='cur')||{},p=D.kpi.find(k=>k.per==='prv')||{};
+  var pcs=D.porter_city||[],pf=D.porter_fault||[];var mx=Math.max.apply(null,pf.map(x=>x.cost).concat([1]));
+  var tot=pcs.reduce((a,x)=>a+Number(x.cost),0),pt=pcs.reduce((a,x)=>a+Number(x.porter_tickets),0);
+  var h='<div class="kpis">'+kpi('Porter cost',inr(c.porter_cost),delta(c.porter_cost,p.porter_cost,'down',inr))+
+    kpi('Tickets with a porter',n0(pt),'of '+n0(c.tickets)+' tickets')+
+    kpi('Cost per porter ticket',pt?inr(tot/pt):'—','average')+
+    kpi('Cost per ticket (all)',c.tickets?inr(c.porter_cost/c.tickets):'—','porter cost ÷ all tickets')+'</div>';
+  var tr=(D.trend||[]).filter(t=>t.porter>0).map(t=>({lbl:fm(t.m),porter:t.porter}));
+  h+='<div class="grid2"><div class="card"><div class="card-hd"><h2>Porter cost per month</h2></div><div class="card-bd">'+(tr.length?chart(tr,'porter',{fmt:v=>inr(v)}):empty('No porter cost recorded'))+'</div></div>'+
+   '<div class="card"><div class="card-hd"><h2>By city</h2></div><div class="tw"><table><thead><tr><th>City</th><th class="num">Porter tickets</th><th class="num">Cost</th><th class="num">Per ticket</th></tr></thead><tbody>'+
+   (pcs.filter(x=>x.cost>0).map(x=>'<tr><td>'+esc(x.city||'(blank)')+'</td><td class="num">'+n0(x.porter_tickets)+'</td><td class="num">'+inr(x.cost)+'</td><td class="num">'+inr(x.per_ticket)+'</td></tr>').join('')||'<tr><td colspan="4">'+empty('No porter cost in this range')+'</td></tr>')+
+   '</tbody></table></div></div></div>';
+  h+='<div class="card"><div class="card-hd"><h2>Where the porter money goes</h2><span class="sub">top faults by porter cost</span></div><div class="tw"><table><thead><tr><th>Fault</th><th></th><th class="num">Cost</th></tr></thead><tbody>'+
+   (pf.map(x=>'<tr><td>'+esc(x.fault)+'</td><td><span class="bar" style="width:'+Math.round(200*x.cost/mx)+'px"></span></td><td class="num">'+inr(x.cost)+'</td></tr>').join('')||'<tr><td colspan="3">'+empty('Nothing to show')+'</td></tr>')+'</tbody></table></div></div>';
+  return h;
+}
+function viewTm(){
+  var t=D.tech||[],o=D.ho||[];
+  var h='<div class="card"><div class="card-hd"><h2>Technicians</h2><span class="sub">5 or more tickets in range · fix rate = fixed on site ÷ tickets handled</span></div><div class="tw"><table><thead><tr><th>Technician</th><th>City</th><th class="num">Tickets</th><th class="num">Fixed on site</th><th class="num">Median fix time</th><th class="num">Rider rating</th></tr></thead><tbody>'+
+   (t.length?t.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.city)+'</td><td class="num">'+n0(x.visits)+'</td><td class="num">'+x.fix_pct+'%</td><td class="num">'+mins(x.med_fix)+'</td><td class="num">'+(x.fb==null?'—':x.fb)+'</td></tr>').join(''):'<tr><td colspan="6">'+empty('No technician has 5 tickets in this range')+'</td></tr>')+'</tbody></table></div></div>';
+  h+='<div class="card"><div class="card-hd"><h2>HO team (call desk)</h2><span class="sub">20 or more tickets in range · response target 3 min · close target 60 min</span></div><div class="tw"><table><thead><tr><th>Agent</th><th class="num">Tickets</th><th class="num">Median response</th><th class="num">Within 3 min</th><th class="num">Closed within 60 min</th><th class="num">Rider rating</th></tr></thead><tbody>'+
+   (o.length?o.map(x=>'<tr><td>'+esc(x.name)+'</td><td class="num">'+n0(x.tickets)+'</td><td class="num">'+(x.med_resp==null?'—':x.med_resp+' min')+'</td><td class="num">'+x.resp_sla+'%</td><td class="num">'+x.close_sla+'%</td><td class="num">'+(x.fb==null?'—':x.fb)+'</td></tr>').join(''):'<tr><td colspan="6">'+empty('No agent has 20 tickets in this range')+'</td></tr>')+'</tbody></table></div></div>';
+  return h;
+}
+function render(){
+  var b=document.getElementById('body');
+  if(!D){return;}
+  b.innerHTML=TAB==='ov'?viewOv():TAB==='fl'?viewFl():TAB==='pc'?viewPc():viewTm();
+}
+function token(){try{var s=JSON.parse(localStorage.getItem('sb_session')||'{}');return s.access_token||ANON;}catch(e){return ANON;}}
+async function load(){
+  var from=document.getElementById('f-from').value,to=document.getElementById('f-to').value,city=document.getElementById('f-city').value;
+  if(!from||!to)return;
+  document.getElementById('body').innerHTML='<div class="empty">Loading…</div>';
+  try{
+    var r=await fetch(SB+'/rest/v1/rpc/rsa_dashboard_data',{method:'POST',headers:{...HDR,Authorization:'Bearer '+token(),'Content-Type':'application/json'},body:JSON.stringify({p_from:from,p_to:to,p_city:city||null})});
+    if(!r.ok){var m='';try{m=(await r.json()).message||'';}catch(e){}
+      document.getElementById('body').innerHTML=empty(/No access/i.test(m)?'You do not have access to the RSA Dashboard. Ask an admin.':'Could not load. Please reload in a moment.');return;}
+    D=await r.json();
+    if(!CITIES_DONE&&D.cities){var s=document.getElementById('f-city');D.cities.sort().forEach(c=>{var o=document.createElement('option');o.value=c;o.textContent=CITY_NAME[c]||c;s.appendChild(o);});CITIES_DONE=true;}
+    document.getElementById('cmp').textContent='Compared with '+fd(D.range.prev_from)+' – '+fd(D.range.prev_to);
+    document.getElementById('fresh').textContent='Latest ticket: '+fd(D.last_ticket)+' '+String(D.last_ticket).slice(11,16)+'.';
+    render();
+  }catch(e){document.getElementById('body').innerHTML=empty('Could not load. Please reload in a moment.');}
+}
+function quick(r){
+  document.querySelectorAll('#quick button').forEach(b=>b.classList.toggle('on',b.dataset.r===r));
+  var t=ist(),f=new Date(t),to=new Date(t);
+  if(r==='7')f.setUTCDate(f.getUTCDate()-6);
+  else if(r==='30')f.setUTCDate(f.getUTCDate()-29);
+  else if(r==='mtd')f.setUTCDate(1);
+  else if(r==='lm'){f=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()-1,1));to=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth(),0));}
+  document.getElementById('f-from').value=iso(f);document.getElementById('f-to').value=iso(to);load();
+}
+document.getElementById('quick').addEventListener('click',e=>{if(e.target.dataset.r)quick(e.target.dataset.r);});
+['f-from','f-to'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{document.querySelectorAll('#quick button').forEach(b=>b.classList.remove('on'));load();}));
+document.getElementById('f-city').addEventListener('change',load);
+document.getElementById('tabs').addEventListener('click',e=>{var t=e.target.dataset.t;if(!t)return;TAB=t;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));render();});
+quick('30');
+</script>
+</body></html>
