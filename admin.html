@@ -884,7 +884,8 @@ async function loadPagesForAdmin() {
   const seen = new Set(), list = [];
   PAGES_ADMIN.filter(p => !p.admin_only).forEach(p => (p.perm_keys || []).forEach((k, i) => {
     if (seen.has(k)) return; seen.add(k);
-    list.push([k, ae(PERM_LABEL_OVERRIDES[k] || (i === 0 ? p.label : p.label + ' · ' + k)) + (p.visible ? '' : ' (hidden page)')]);
+    const anyVisible = PAGES_ADMIN.some(q => !q.admin_only && q.visible && (q.perm_keys || []).includes(k));   // hidden only if every page using this key is hidden
+    list.push([k, ae(PERM_LABEL_OVERRIDES[k] || (i === 0 ? p.label : p.label + ' · ' + k)) + (anyVisible ? '' : ' (hidden page)')]);
   }));
   DASH_ACCESS_ALL = list;
 }
