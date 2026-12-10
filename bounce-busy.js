@@ -52,7 +52,7 @@
     }
   }
   // Rolling tyre inside every blank panel (empty chart / table body) while data loads.
-  var phTimer = null, phEls = [], dashEls = [], fallback = null;
+  var phTimer = null, phEls = [], dashEls = [], fallback = null, sawOwn = false, fbText = 0;
   function blank(e) {
     // size from the bounding box: SVG elements have no offsetHeight, which used to let the tyre's own drawing
     // count as an "empty panel" and put a big tyre on top of the small one (covering "Loading…" text)
@@ -88,8 +88,14 @@
       if (!e.__bbdash && e.children.length === 0 && (e.textContent || '').trim() === '—' && !e.closest('[data-noloader]') && parseFloat(getComputedStyle(e).fontSize) >= 16) { e.__bbdash = 1; e.classList.add('bb-dash'); dashEls.push(e); }
     });
     // a page that has drawn nothing yet (no tyre anywhere on screen) gets one tyre in the middle
+    // only for a page that has shown nothing at all: once the page shows its own tyre, or its content grows,
+    // the centred one never comes back this load (it used to float over finished tables while a late request ran)
     var any = [].some.call(document.querySelectorAll('.bl-wrap,.bl-sp'), function (t) { var b = t.getBoundingClientRect(); return b.width > 0 && b.top < innerHeight && b.bottom > 0 && !t.closest('#bb-fallback'); });
-    if (!any && !fallback) {
+    var textLen = (root.innerText || '').length;
+    if (any) sawOwn = true;
+    if (fallback && textLen > fbText + 200) { fallback.remove(); fallback = null; sawOwn = true; }
+    if (!any && !fallback && !sawOwn) {
+      fbText = textLen;
       fallback = document.createElement('div'); fallback.id = 'bb-fallback'; fallback.setAttribute('data-noloader', '');
       fallback.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:50';
       fallback.innerHTML = window.bounceLoaderHTML().replace('class="bl-wrap"', 'class="bl-wrap bl-lg"') + '<span style="font:500 12px Inter,-apple-system,sans-serif;color:#64748b">Loading…</span>';
@@ -105,6 +111,7 @@
     phEls.slice().forEach(dropPh); clearInterval(phTimer); phTimer = null;
     dashEls.forEach(function (e) { e.classList.remove('bb-dash'); e.__bbdash = 0; }); dashEls = [];
     if (fallback) { fallback.remove(); fallback = null; }
+    sawOwn = false;
   }
 
   function setText(t) { build(); if (txt) txt.textContent = t; }
