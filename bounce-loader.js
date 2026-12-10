@@ -27,7 +27,7 @@
     '@media (prefers-reduced-motion:reduce){.bl-tyre,.bl-tyre svg{animation-duration:6s}}';
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
-  var RX = /^\s*Loading[A-Za-z0-9\s.…—\-'\/&,()]{0,45}$/;
+  var RX = /^\s*(Loading|Fetching|Refreshing|Calculating|Please wait)[A-Za-z0-9\s.…—\-'\/&,()]{0,60}$/i;
   var SKIP = { BUTTON: 1, OPTION: 1, SELECT: 1, SCRIPT: 1, STYLE: 1, TEXTAREA: 1, A: 1, LABEL: 1, TITLE: 1 };
   function hasLoader(p) { return p.firstChild && p.firstChild.nodeType === 1 && p.firstChild.className === 'bl-wrap'; }
   function check(t) {
