@@ -52,7 +52,7 @@
     }
   }
   // Rolling tyre inside every blank panel (empty chart / table body) while data loads.
-  var phTimer = null, phEls = [], dashEls = [], fallback = null;
+  var phTimer = null, phEls = [], dashEls = [], fallback = null, answered = false;
   function blank(e) {
     // size from the bounding box: SVG elements have no offsetHeight, which used to let the tyre's own drawing
     // count as an "empty panel" and put a big tyre on top of the small one (covering "Loading…" text)
@@ -89,12 +89,14 @@
     });
     // a page that has drawn nothing yet (no tyre anywhere on screen) gets one tyre in the middle
     var any = [].some.call(document.querySelectorAll('.bl-wrap,.bl-sp'), function (t) { var b = t.getBoundingClientRect(); return b.width > 0 && b.top < innerHeight && b.bottom > 0 && !t.closest('#bb-fallback'); });
-    if (!any && !fallback) {
+    // only before the first answer has come back: once any data has arrived the page has drawn something, and a lone
+    // tyre in the middle of a loaded table (Hub Audit, while one last request ran) is wrong
+    if (!any && !fallback && !answered) {
       fallback = document.createElement('div'); fallback.id = 'bb-fallback'; fallback.setAttribute('data-noloader', '');
       fallback.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:50';
       fallback.innerHTML = window.bounceLoaderHTML().replace('class="bl-wrap"', 'class="bl-wrap bl-lg"') + '<span style="font:500 12px Inter,-apple-system,sans-serif;color:#64748b">Loading…</span>';
       document.body.appendChild(fallback);
-    } else if (any && fallback) { fallback.remove(); fallback = null; }
+    } else if ((any || answered) && fallback) { fallback.remove(); fallback = null; }
   }
   function dropPh(e) {
     if (e.__bbph && e.__bbph.parentNode) e.__bbph.parentNode.removeChild(e.__bbph);
@@ -137,6 +139,7 @@
   }
   function end(ok) {
     inflight = Math.max(0, inflight - 1);
+    if (ok) { answered = true; if (fallback) { fallback.remove(); fallback = null; } }
     if (!ok) fail();
     if (inflight === 0) { if (!firstIdleAt) firstIdleAt = Date.now(); setTimeout(function () { if (inflight === 0) hide(); }, 150); }
   }
