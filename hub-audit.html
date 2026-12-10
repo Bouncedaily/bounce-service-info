@@ -337,12 +337,25 @@ function ratingFor(score){
   if(score>=t.needs_improvement)return['Needs Improvement','#f97316'];
   return['Critical','#dc2626'];
 }
-function riskBandFor(rs){
-  const b=CFG.risk_bands||{low_max:4,medium_max:9,high_max:19};
-  if(rs<=b.low_max)return['Low','#16a34a'];
-  if(rs<=b.medium_max)return['Medium','#d97706'];
-  if(rs<=b.high_max)return['High','#f97316'];
+// Risk band = share of checked points that are Issues (<10% Low, <25% Medium, <40% High, else Critical).
+// Any failed Critical-severity checkpoint forces Critical.
+function riskBandFor(issuePct,critNg){
+  const b=CFG.risk_pct_bands||{low_lt:10,medium_lt:25,high_lt:40};
+  if(critNg)return['Critical','#dc2626'];
+  if(issuePct<b.low_lt)return['Low','#16a34a'];
+  if(issuePct<b.medium_lt)return['Medium','#d97706'];
+  if(issuePct<b.high_lt)return['High','#f97316'];
   return['Critical','#dc2626'];
+}
+// score everything from a list of {checkpoint_id,response} rows (what was actually saved)
+function scoreRows(rows){
+  const sev={};TEMPLATE.forEach(s=>s.checkpoints.forEach(c=>{sev[c.id]=c.severity}));
+  const w=CFG.risk_weights||{Critical:5,Medium:2,Low:1};
+  let ok=0,ng=0,risk=0,crit=false;
+  rows.forEach(r=>{if(r.response==='OK')ok++;else if(r.response==='NG'){ng++;risk+=(w[sev[r.checkpoint_id]]||2);if(sev[r.checkpoint_id]==='Critical')crit=true}});
+  const d=ok+ng,score=d?Math.round(ok/d*1000)/10:0,pct=d?ng/d*100:0;
+  const [rt]=ratingFor(score),[rb]=riskBandFor(pct,crit);
+  return{score,rating:rt,risk,band:rb};
 }
 
 async function init(){
@@ -901,7 +914,7 @@ function recompute(){
     else if(st.response==='NG'){ng++;secCounts[s.id].ng++;risk+=(weights[c.severity]||2);if(c.severity==='Critical')critNg=true}
   })});
   const denom=ok+ng, score=denom?Math.round(ok/denom*1000)/10:0;
-  const [rt,rc]=ratingFor(score),[rb,rbc]=riskBandFor(risk);
+  const [rt,rc]=ratingFor(score),[rb,rbc]=riskBandFor(denom?ng/denom*100:0,critNg);
   document.getElementById('sb-score').textContent=denom?score:'—';
   const sr=document.getElementById('sb-rating');sr.textContent=denom?rt:'—';sr.style.background=denom?rc:'#eee';sr.style.color=denom?'#fff':'#888';
   const rk=document.getElementById('sb-risk');rk.textContent=denom?rb+' ('+risk+')':'—';rk.style.background=denom?rbc:'#eee';rk.style.color=denom?'#fff':'#888';
@@ -1061,7 +1074,7 @@ async function submitAudit(){
     if(capas.length)await api('capa_items',{method:'POST',body:JSON.stringify(capas)});
 
     // flip to Submitted once all children are written (RLS allows child writes only while In Progress)
-    await api('audits?id=eq.'+aid,{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify({status:'Submitted',submitted_at:new Date().toISOString(),synced:true})});
+    await api('audits?id=eq.'+aid,{method:'PATCH',headers:{'Prefer':'return=minimal'},body:JSON.stringify(Object.assign({status:'Submitted',submitted_at:new Date().toISOString(),synced:true},(function(){const f=scoreRows(resp);return{overall_score:f.score,rating:f.rating,risk_score:f.risk,risk_band:f.band}})()))});
 
     toast('Audit submitted ✓');
     clearDraft(); goHome();loadRecent();

@@ -114,10 +114,12 @@ function fileToJpeg(file){return new Promise(res=>{const url=URL.createObjectURL
 function uid(){return (crypto.randomUUID&&crypto.randomUUID())||(Date.now()+'-'+Math.random().toString(36).slice(2));}
 async function uploadPhoto(blob,path){await ensureToken();return await new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.open('POST',SB_URL+'/storage/v1/object/hub-audit-photos/'+path);xhr.setRequestHeader('apikey',ANON);xhr.setRequestHeader('Authorization','Bearer '+token());xhr.setRequestHeader('Content-Type','image/jpeg');xhr.setRequestHeader('x-upsert','true');xhr.timeout=30000;xhr.onload=()=>{if(xhr.status>=200&&xhr.status<300)resolve(path);else reject(new Error('HTTP '+xhr.status));};xhr.onerror=()=>reject(new Error('network'));xhr.ontimeout=()=>reject(new Error('timeout'));xhr.send(blob);});}
 function esc(s){return(s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function f1(v){return v==null||v===''||isNaN(+v)?'—':(Math.round(+v*10)/10).toFixed(1)}
 function ratingColor(r){return{'Excellent':'#16a34a','Good':'#d97706','Needs Improvement':'#f97316','Critical':'#dc2626'}[r]||'#94a3b8'}
 function bandColor(b){return{'Low':'#16a34a','Medium':'#d97706','High':'#f97316','Critical':'#dc2626'}[b]||'#94a3b8'}
 function daysAgo(d){if(!d)return null;return Math.floor((Date.now()-new Date(d).getTime())/864e5)}
 function fmtDate(d){return d?new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'2-digit'}):'—'}
+const CAPA_LBL={'Pending Verification':'Under Approval','Closed':'Completed'};
 const ROLE_LBL={auditor:'Auditor',hub_manager:'Hub Manager',service_manager:'Service Manager',city_head:'City Head',regional_manager_ops:'Regional Manager - Ops',regional_manager_service:'Regional Manager - Service',ops_head:'Ops Head',service_head:'Service Head',founder:'Founder'};
 function roleLabel(r){return ROLE_LBL[r]||r||'—'}
 const APPROVER_ROLES=['city_head','regional_manager_ops','regional_manager_service','ops_head','service_head','founder'];
@@ -143,7 +145,8 @@ async function load(){
   HUBBYID=Object.fromEntries(HUBS.map(h=>[h.id,h]));
   AUDBYID=Object.fromEntries(AUDITS.map(a=>[a.id,a]));
   const cut=Date.now()-60*864e5;CAPA_REC={};
-  CAPAS.forEach(c=>{if(c.checkpoint_id&&new Date(c.created_at).getTime()>=cut)CAPA_REC[c.checkpoint_id]=(CAPA_REC[c.checkpoint_id]||0)+1;});
+  CAPAS.forEach(c=>{c.hub_id=c.audit&&c.audit.hub_id;});
+  CAPAS.forEach(c=>{if(c.checkpoint_id&&new Date(c.created_at).getTime()>=cut){const k=c.hub_id+'|'+c.checkpoint_id;CAPA_REC[k]=(CAPA_REC[k]||0)+1;}});
   CAPAS.forEach(c=>{c.hub_id=c.audit&&c.audit.hub_id;c._status=c.status;c._action=c.action||'';c._due=c.due_date||'';c._remark=c.closure_remark||'';c._photo=null;});
   // filters
   const cities=[...new Set(HUBS.map(h=>h.city))].sort();
@@ -198,9 +201,9 @@ function renderTrend(){
     for(var k=maxN-1;k>=0;k--){
       var i=list.length-1-k;   // the latest audit is always the right-most column
       if(i<0){cells+='<td class="sc none">—</td>';continue;}
-      var a=list[i],sc=Math.round(+a.overall_score||0),t=RTINT[a.rating]||['#f8fafc','#475569'];
+      var a=list[i],sc=f1(a.overall_score),t=RTINT[a.rating]||['#f8fafc','#475569'];
       var prev=i>0?list[i-1]:(all.length>list.length?all[all.length-list.length-1]:null),dl='';
-      if(prev){var d=sc-Math.round(+prev.overall_score||0);if(d!==0)dl=' <span class="dl" style="color:'+(d>0?'#16a34a':'#dc2626')+'">'+(d>0?'▲':'▼')+Math.abs(d)+'</span>';}
+      if(prev){var d=Math.round((+a.overall_score-+prev.overall_score)*10)/10;if(d!==0&&!isNaN(d))dl=' <span class="dl" style="color:'+(d>0?'#16a34a':'#dc2626')+'">'+(d>0?'▲':'▼')+Math.abs(d)+'</span>';}
       var tip=fmtDate(a.audit_date)+' · '+sc+' ('+(a.rating||'—')+')'+(a.risk_band?' · '+a.risk_band+' risk':'')+' · '+audName(a.auditor_id);
       cells+='<td class="sc" style="background:'+t[0]+';color:'+t[1]+'" title="'+esc(tip)+'" onclick="openAudit(\''+a.id+'\')">'+sc+dl+'</td>';
     }
@@ -252,7 +255,7 @@ function renderSections(){
     if(!a)return '<tr><td>'+name+'</td><td>'+esc(h.city)+'</td><td colspan="'+(cols.length+2)+'" class="muted">No '+esc(pickLbl)+' (only '+l.length+' audit'+(l.length===1?'':'s')+')</td></tr>';
     var cur=SECS[a.id]||{},pa=l[SEC_N+1],prev=pa?(SECS[pa.id]||{}):null;
     var ot=RTINT[a.rating]||['#f8fafc','#475569'];ovSum+=+a.overall_score||0;ovN++;
-    var cells='<td>'+fmtDate(a.audit_date)+'</td><td class="sc" style="background:'+ot[0]+';color:'+ot[1]+'" title="'+esc('Overall '+Math.round(+a.overall_score||0)+'% ('+(a.rating||'—')+')')+'" onclick="openAudit(\''+a.id+'\')">'+Math.round(+a.overall_score||0)+'%</td>';
+    var cells='<td>'+fmtDate(a.audit_date)+'</td><td class="sc" style="background:'+ot[0]+';color:'+ot[1]+'" title="'+esc('Overall '+f1(a.overall_score)+' ('+(a.rating||'—')+')')+'" onclick="openAudit(\''+a.id+'\')">'+Math.round(+a.overall_score||0)+'%</td>';
     cols.forEach(function(n){
       var c=cur[n],p=c?secPct(c):null;
       if(p==null){cells+='<td class="sc none">—</td>';return;}
@@ -278,15 +281,15 @@ function renderKpis(){
   const netScore=latestList.length?Math.round(latestList.reduce((s,a)=>s+(+a.overall_score||0),0)/latestList.length*10)/10:null;
   let covered=0;activeHubs.forEach(h=>{const a=latest[h.id];if(a){const cad=h.audit_cadence_days||30;if(daysAgo(a.audit_date)<=cad)covered++;}});
   const coverage=activeHubs.length?Math.round(covered/activeHubs.length*100):0;
-  const critical=latestList.filter(a=>a.risk_band==='Critical'||a.risk_band==='High'||a.rating==='Critical').length;
+  const critical=latestList.filter(a=>a.risk_band==='Critical'||a.risk_band==='High').length;
   const openCapas=CAPAS.filter(c=>c.status!=='Closed'&&inFilter(c.hub_id));
   const today=new Date();today.setHours(0,0,0,0);
   const overdue=openCapas.filter(c=>c.due_date&&new Date(c.due_date)<today);
   document.getElementById('kpis').innerHTML=[
     ['Network score',netScore==null?'—':netScore,'avg latest per hub'],
     ['Audit coverage',coverage+'%',covered+' of '+activeHubs.length+' in cadence'],
-    ['High/Critical risk',critical,'hubs at latest'],
-    ['Open CAPAs',openCapas.length,overdue.length+' overdue'],
+    ['High/Critical risk',critical,'hubs, latest audit'],
+    ['CAPAs not closed',openCapas.length,overdue.length+' overdue'],
     ['Audits submitted',AUDITS.filter(a=>inFilter(a.hub_id)).length,'filtered']
   ].map(k=>`<div class="kpi"><div class="v">${k[1]}</div><div class="l">${k[0]}</div><div class="l" style="color:#94a3b8">${k[2]}</div></div>`).join('');
 }
@@ -313,14 +316,14 @@ function renderScorecards(){
   const latest=latestByHub();const activeHubs=HUBS.filter(h=>h.is_active!==false&&inFilter(h.id));
   const rows=activeHubs.map(h=>{const a=latest[h.id];const cad=h.audit_cadence_days||30;const overdue=!a||daysAgo(a.audit_date)>cad;
     return `<tr${a?` style="cursor:pointer" onclick="openAudit('${a.id}')"`:''}><td>${esc(h.name)}</td><td>${esc(h.city)}</td>
-      <td>${a?Math.round(a.overall_score):'—'}</td>
+      <td>${a?f1(a.overall_score):'—'}</td>
       <td>${a?`<span class="pill" style="background:${ratingColor(a.rating)};color:#fff">${esc(a.rating)}</span>`:'—'}</td>
       <td>${a?`<span class="pill" style="background:${bandColor(a.risk_band)};color:#fff">${esc(a.risk_band)}</span>`:'—'}</td>
       <td>${a?esc(audName(a.auditor_id)):'—'}</td>
       <td>${a?fmtDate(a.audit_date):'never'}</td>
       <td>${overdue?'<span class="pill" style="background:#fef2f2;color:#dc2626">Due</span>':'<span class="pill" style="background:#f0fdf4;color:#16a34a">OK</span>'}</td>
       <td>${a?`<button class="btn btn-ghost" id="dl-${a.id}" onclick="event.stopPropagation();downloadReport('${a.id}')" style="padding:5px 10px;font-size:12px">Download</button>`:'—'}</td></tr>`;}).join('');
-  document.getElementById('scorecards').innerHTML=activeHubs.length?`<table><thead><tr><th>Hub</th><th>City</th><th>Score</th><th>Rating</th><th>Risk</th><th>Audited by</th><th>Last audit</th><th>Cadence</th><th>Download</th></tr></thead><tbody>${rows}</tbody></table>`:'<span class="muted">No hubs.</span>';
+  document.getElementById('scorecards').innerHTML=activeHubs.length?`<table><thead><tr><th>Hub</th><th>City</th><th>Score</th><th>Rating</th><th>Risk</th><th>Audited by</th><th>Last audit</th><th>Audit status</th><th>Download</th></tr></thead><tbody>${rows}</tbody></table>`:'<span class="muted">No hubs.</span>';
 }
 function renderFlagged(){
   const flagged=AUDITS.filter(a=>(a.location_verified===false||a.submitted_in_hours===false)&&!a.flag_reviewed&&inFilter(a.hub_id));
@@ -328,7 +331,7 @@ function renderFlagged(){
 }
 function renderRecent(){
   const list=AUDITS.filter(a=>inFilter(a.hub_id)).slice(0,20);
-  document.getElementById('recent').innerHTML=list.length?`<table><thead><tr><th>Hub</th><th>Audited by</th><th>Date</th><th>Score</th><th>Rating</th><th>Risk</th><th></th></tr></thead><tbody>${list.map(a=>`<tr><td>${esc(hubName(a.hub_id))}</td><td>${esc(audName(a.auditor_id))}</td><td>${fmtDate(a.audit_date)}</td><td>${Math.round(a.overall_score)}</td><td>${esc(a.rating)}</td><td>${esc(a.risk_band)}</td><td><button class="btn btn-ghost" onclick="openAudit('${a.id}')">View</button></td></tr>`).join('')}</tbody></table>`:'<span class="muted">No audits.</span>';
+  document.getElementById('recent').innerHTML=list.length?`<table><thead><tr><th>Hub</th><th>Audited by</th><th>Date</th><th>Score</th><th>Rating</th><th>Risk</th><th></th></tr></thead><tbody>${list.map(a=>`<tr><td>${esc(hubName(a.hub_id))}</td><td>${esc(audName(a.auditor_id))}</td><td>${fmtDate(a.audit_date)}</td><td>${f1(a.overall_score)}</td><td>${esc(a.rating)}</td><td>${esc(a.risk_band)}</td><td><button class="btn btn-ghost" onclick="openAudit('${a.id}')">View</button></td></tr>`).join('')}</tbody></table>`:'<span class="muted">No audits.</span>';
 }
 
 // ---- CAPA management ----
@@ -344,7 +347,7 @@ function renderCapa(){
   if(!list.length){el.innerHTML='<span class="muted">No CAPAs for this view.</span>';return;}
   el.innerHTML=list.map((c,i)=>{const idx=CAPAS.indexOf(c);return `<div class="capa" id="cp-${idx}"><div class="capa-hd" onclick="document.getElementById('cp-${idx}').classList.toggle('open')"><b>${esc(c.finding)}</b><span class="muted" style="white-space:nowrap">${esc(hubName(c.hub_id))} · ${c.status==='Pending Verification'?'Under Approval':esc(c.status)}</span></div>
     <div class="capa-bd">
-      <div class="sub" style="margin-bottom:6px">${agingLine(c)}${(c.checkpoint_id&&CAPA_REC[c.checkpoint_id]>1)?' · <span style="color:var(--red);font-weight:700">⚠ Recurring '+CAPA_REC[c.checkpoint_id]+'×/60d</span>':''}</div>
+      <div class="sub" style="margin-bottom:6px">${agingLine(c)}${(c.checkpoint_id&&CAPA_REC[c.hub_id+'|'+c.checkpoint_id]>1)?' · <span style="color:var(--red);font-weight:700">⚠ Repeated at this hub '+CAPA_REC[c.hub_id+'|'+c.checkpoint_id]+'×/60d</span>':''}</div>
       <div class="sub" style="margin-bottom:6px">Owner: ${c.owner&&c.owner.name?esc(c.owner.name):roleLabel(c.owner_role)}</div>
       ${(c.origin_photos&&c.origin_photos.length)?`<label>Original issue evidence</label><div class="thumbs" id="orig-${idx}"></div>`:''}
       <label>Action</label><textarea id="act-${idx}" oninput="CAPAS[${idx}]._action=this.value">${esc(c._action)}</textarea>
@@ -401,7 +404,7 @@ function buildReportHtml(audit,sections,technicians,vehicles,capas,photoMap){
   h+='<div style="border:1px solid #e5e9f0;border-top:none;padding:14px 18px">';
   h+='<div style="font-size:11px;color:#64748b;margin-bottom:10px">Auditor: '+esc(audit.auditor_name||'—')+' &nbsp;·&nbsp; Submitted: '+esc(audit.submitted_at?new Date(audit.submitted_at).toLocaleString('en-IN'):'—')+'</div>';
   h+='<div style="display:flex;gap:8px;margin-bottom:14px">';
-  h+=card('Overall Score',(audit.overall_score!=null?Math.round(audit.overall_score)+'%':'—'));
+  h+=card('Overall Score',(audit.overall_score!=null?f1(audit.overall_score):'—'));
   h+=card('Rating',esc(audit.rating||'—'));
   h+=card('Risk Band',esc(audit.risk_band||'—'), (audit.risk_band==='Critical'||audit.risk_band==='High')?'#dc2626':null);
   h+=card('CAPAs',capas.length);
@@ -421,7 +424,7 @@ function buildReportHtml(audit,sections,technicians,vehicles,capas,photoMap){
       h+='<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div style="flex:1;font-weight:600">'+esc(c.label)+'</div>'+respBadgePdf(c.response)+'</div>';
       const meta=[];
       if(c.severity)meta.push('Severity: '+esc(c.severity));
-      if(c.owner_role)meta.push('Owner: '+esc(c.owner_role));
+      if(c.owner_role)meta.push('Owner: '+esc(ROLE_LBL[c.owner_role]||c.owner_role));
       if(c.tags&&c.tags.length)meta.push('Tags: '+c.tags.map(esc).join(', '));
       if(c.count_provided!=null||c.count_available!=null)meta.push('Count: '+(c.count_provided!=null?c.count_provided:'—')+' / '+(c.count_available!=null?c.count_available:'—'));
       if(meta.length)h+='<div style="font-size:10px;color:#64748b;margin-top:3px">'+meta.join(' · ')+'</div>';
@@ -451,7 +454,7 @@ function buildReportHtml(audit,sections,technicians,vehicles,capas,photoMap){
   if(capas.length){
     h+='<div style="margin-top:16px;margin-bottom:6px;font-size:13px;font-weight:700;border-bottom:2px solid #f53b3b;display:inline-block;padding-bottom:3px">CAPA Points</div>';
     h+='<table style="width:100%;border-collapse:collapse;font-size:11px;margin-top:4px"><tr><th style="text-align:left;padding:6px;background:#f8f9fa;border-bottom:1px solid #e5e9f0">Finding</th><th style="text-align:left;padding:6px;background:#f8f9fa;border-bottom:1px solid #e5e9f0">Owner</th><th style="text-align:left;padding:6px;background:#f8f9fa;border-bottom:1px solid #e5e9f0">Severity</th><th style="text-align:left;padding:6px;background:#f8f9fa;border-bottom:1px solid #e5e9f0">Due</th><th style="text-align:left;padding:6px;background:#f8f9fa;border-bottom:1px solid #e5e9f0">Status</th></tr>'+
-      capas.map(c=>'<tr><td style="padding:6px;border-bottom:1px solid #f1f3f5">'+esc(c.finding)+'</td><td style="padding:6px;border-bottom:1px solid #f1f3f5">'+esc(c.owner_role||'—')+'</td><td style="padding:6px;border-bottom:1px solid #f1f3f5">'+esc(c.severity||'—')+'</td><td style="padding:6px;border-bottom:1px solid #f1f3f5">'+esc(c.due_date||'—')+'</td><td style="padding:6px;border-bottom:1px solid #f1f3f5">'+esc(c.status||'—')+'</td></tr>').join('')+'</table>';
+      capas.map(c=>'<tr><td style="padding:6px;border-bottom:1px solid #f1f3f5">'+esc(c.finding)+'</td><td style="padding:6px;border-bottom:1px solid #f1f3f5">'+esc(ROLE_LBL[c.owner_role]||c.owner_role||'—')+'</td><td style="padding:6px;border-bottom:1px solid #f1f3f5">'+esc(c.severity||'—')+'</td><td style="padding:6px;border-bottom:1px solid #f1f3f5">'+esc(c.due_date||'—')+'</td><td style="padding:6px;border-bottom:1px solid #f1f3f5">'+esc(CAPA_LBL[c.status]||c.status||'—')+'</td></tr>').join('')+'</table>';
   }
 
   h+='</div></div>';
@@ -537,7 +540,7 @@ window.openAudit=async function(auditId,sectionName){
     resp.forEach(function(r){var cp=r.checkpoint;r._sec=(cp&&secById[cp.section_id])?secById[cp.section_id]:{name:'—',sort_order:99};r._label=cp?cp.label:'';r._cs=cp?cp.sort_order:0;});
     resp.sort(function(x,y){return (x._sec.sort_order-y._sec.sort_order)||(x._cs-y._cs);});
     var html='<div class="between"><b>'+esc(hubName(a.hub_id))+' · '+fmtDate(a.audit_date)+'</b>'+closeBtn+'</div>';
-    html+='<div class="sub" style="margin-bottom:10px">Auditor: '+esc(audName(a.auditor_id))+' · Score '+Math.round(a.overall_score)+' · '+esc(a.rating)+' · Risk '+esc(a.risk_band)+'</div>';
+    html+='<div class="sub" style="margin-bottom:10px">Auditor: '+esc(audName(a.auditor_id))+' · Score '+f1(a.overall_score)+' · '+esc(a.rating)+' · Risk '+esc(a.risk_band)+'</div>';
     if(!resp.length){html+='<div class="muted">No checkpoint responses recorded for this audit.</div>';}
     var secStat={},secOrder=[];
     resp.forEach(function(r){var n=r._sec.name;if(!secStat[n]){secStat[n]={ok:0,ng:0,na:0,nc:0};secOrder.push(n);}var v=r.response;if(v==='OK')secStat[n].ok++;else if(v==='NG')secStat[n].ng++;else if(v==='NA')secStat[n].na++;else secStat[n].nc++;});
