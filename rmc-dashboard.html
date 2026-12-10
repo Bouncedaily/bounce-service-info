@@ -4,7 +4,7 @@
 <script src="auth-guard.js"></script><!-- login required (27 Oct 2026): no session -> login page -->
 <script src="error-log.js"></script>
 <meta charset="utf-8">
-<script src="bounce-busy.js?v=6"></script><!-- "Loading data…" pill while database calls run -->
+<script src="bounce-busy.js?v=7"></script><!-- "Loading data…" pill while database calls run -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RMC Dashboard</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -142,7 +142,7 @@ body.dd-open{overflow:hidden}
 .hubpanel{position:absolute;z-index:30;top:calc(100% + 4px);left:0;background:#fff;border:1px solid #cbd5e1;border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,.12);padding:8px 10px;min-width:220px;max-height:320px;overflow:auto}
 .hubopt{display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0;cursor:pointer;white-space:nowrap}
 </style>
-<script src="bounce-loader.js?v=6" defer></script>
+<script src="bounce-loader.js?v=7" defer></script>
 </head>
 <body>
 <div id="svc"></div>
@@ -400,7 +400,7 @@ function persist(){}
 async function saveConsumables(){ var r=await rpc('rmc_save_consumables',{p_names:state.consumables.map(function(x){return {name:x.name,kind:x.kind||''};})}); toast(r.ok?'Consumables saved':'Could not save consumables: '+r.msg); }
 async function saveRules(){ var r=await rpc('rmc_save_rules',{p_rules:state.rules.map(function(x){return {name:x.name,to:x.to,from:x.from||'',p:!!x.p};})}); toast(r.ok?'Rules saved':'Could not save rules: '+r.msg); }
 async function loadAll(){
-  state.loading=true; toast('Loading RMC data…'); render();
+  state.loading=true; render();   // header + centre already say Loading RMC data…; no third toast
   var t0=Date.now(), r=await rpc('rmc_dashboard_data',{});
   // 3 Nov 2026: a momentary database slowdown (e.g. a heavy refresh) can push this call past the time limit; retry up to 3 times
   for(var _try=1; !r.ok && _try<=3 && /timeout|canceling statement|5\d\d|Failed to fetch|network/i.test((r.msg||'')+' '+(r.status||'')); _try++){
