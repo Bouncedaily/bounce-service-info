@@ -16,6 +16,7 @@
     '<textPath href="#bl-arc" startOffset="25%" text-anchor="middle">BOUNCE</textPath></text>' +
     '<circle r="27" fill="#0f1114" stroke="#4b525b" stroke-width="1.5"/>' + spokes +
     '<circle r="7.5" fill="#15181b" stroke="#dc2626" stroke-width="2"/><circle r="2.5" fill="#9aa2ab"/></svg>';
+  window.bounceTyreSVG = function () { return svg; };
   var markup = '<span class="bl-wrap" role="img" aria-label="Loading"><span class="bl-tyre">' + svg + '</span><span class="bl-road"></span></span>';
   window.bounceLoaderHTML = function () { return markup; };
 
@@ -23,6 +24,8 @@
     '.bl-tyre{position:absolute;left:0;top:0;width:46px;height:46px}' +
     '.bl-tyre svg{display:block;width:46px;height:46px;animation:bl-spin 1s linear infinite}' +
     '.bl-road{display:none}' +
+    '.bl-sp{display:inline-block!important;border:0!important;background:none!important;animation:none!important;padding:0!important;vertical-align:middle;width:22px!important;height:22px!important}div.bl-sp{display:block!important;width:34px!important;height:34px!important;margin:0 auto 8px!important}' +
+    '.bl-sp svg{display:block;width:100%;height:100%;animation:bl-spin 1s linear infinite}' +
     '@keyframes bl-spin{to{transform:rotate(360deg)}}' +
     '@media (prefers-reduced-motion:reduce){.bl-tyre svg{animation-duration:4s}}';
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
@@ -38,7 +41,13 @@
     if (ok && !hasLoader(p)) { var d = document.createElement('span'); d.innerHTML = markup; p.insertBefore(d.firstChild, t); }
     else if (!ok && hasLoader(p)) p.removeChild(p.firstChild);
   }
+  var SPN = '.spin,.rp-spin,.spinner';
+  function swapSpin(e) {
+    if (!e || e.__bl || e.closest('button,[data-noloader],.bl-wrap,#bb-pill')) return;
+    e.__bl = 1; e.classList.add('bl-sp'); e.innerHTML = window.bounceTyreSVG();
+  }
   function scan(root) {
+    if (root && root.nodeType === 1) { if (root.matches && root.matches(SPN)) swapSpin(root); if (root.querySelectorAll) root.querySelectorAll(SPN).forEach(swapSpin); }
     if (!root) return;
     if (root.nodeType === 3) { check(root); return; }
     if (root.nodeType !== 1 || root.className === 'bl-wrap') return;
