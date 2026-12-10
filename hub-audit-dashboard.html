@@ -120,6 +120,7 @@ function bandColor(b){return{'Low':'#16a34a','Medium':'#d97706','High':'#f97316'
 function daysAgo(d){if(!d)return null;return Math.floor((Date.now()-new Date(d).getTime())/864e5)}
 function fmtDate(d){return d?new Date(d).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'2-digit'}):'—'}
 const CAPA_LBL={'Pending Verification':'Under Approval','Closed':'Completed'};
+const AUDIT_EVERY_DAYS=30;   // a hub is Due when its last audit is more than 30 days old (or it was never audited)
 const ROLE_LBL={auditor:'Auditor',hub_manager:'Hub Manager',service_manager:'Service Manager',city_head:'City Head',regional_manager_ops:'Regional Manager - Ops',regional_manager_service:'Regional Manager - Service',ops_head:'Ops Head',service_head:'Service Head',founder:'Founder'};
 function roleLabel(r){return ROLE_LBL[r]||r||'—'}
 const APPROVER_ROLES=['city_head','regional_manager_ops','regional_manager_service','ops_head','service_head','founder'];
@@ -279,7 +280,7 @@ function renderKpis(){
   const latest=latestByHub();const activeHubs=HUBS.filter(h=>h.is_active!==false&&inFilter(h.id));
   const latestList=activeHubs.map(h=>latest[h.id]).filter(Boolean);
   const netScore=latestList.length?Math.round(latestList.reduce((s,a)=>s+(+a.overall_score||0),0)/latestList.length*10)/10:null;
-  let covered=0;activeHubs.forEach(h=>{const a=latest[h.id];if(a){const cad=h.audit_cadence_days||30;if(daysAgo(a.audit_date)<=cad)covered++;}});
+  let covered=0;activeHubs.forEach(h=>{const a=latest[h.id];if(a){const cad=AUDIT_EVERY_DAYS;if(daysAgo(a.audit_date)<=cad)covered++;}});
   const coverage=activeHubs.length?Math.round(covered/activeHubs.length*100):0;
   const critical=latestList.filter(a=>a.risk_band==='Critical'||a.risk_band==='High').length;
   const openCapas=CAPAS.filter(c=>c.status!=='Closed'&&inFilter(c.hub_id));
@@ -287,7 +288,7 @@ function renderKpis(){
   const overdue=openCapas.filter(c=>c.due_date&&new Date(c.due_date)<today);
   document.getElementById('kpis').innerHTML=[
     ['Network score',netScore==null?'—':netScore,'avg latest per hub'],
-    ['Audit coverage',coverage+'%',covered+' of '+activeHubs.length+' in cadence'],
+    ['Audit coverage',coverage+'%',covered+' of '+activeHubs.length+' within 30 days'],
     ['High/Critical risk',critical,'hubs, latest audit'],
     ['CAPAs not closed',openCapas.length,overdue.length+' overdue'],
     ['Audits submitted',AUDITS.filter(a=>inFilter(a.hub_id)).length,'filtered']
@@ -297,7 +298,7 @@ function renderKpis(){
 function renderDue(){
   const latest=latestByHub();
   const rows=HUBS.filter(h=>h.is_active!==false&&inFilter(h.id)).map(h=>{
-    const a=latest[h.id], cad=h.audit_cadence_days||30;
+    const a=latest[h.id], cad=AUDIT_EVERY_DAYS;
     if(!a) return {h,a:null,cad,late:Infinity};
     const late=daysAgo(a.audit_date)-cad;
     return {h,a,cad,late};
@@ -314,7 +315,7 @@ function renderDue(){
 }
 function renderScorecards(){
   const latest=latestByHub();const activeHubs=HUBS.filter(h=>h.is_active!==false&&inFilter(h.id));
-  const rows=activeHubs.map(h=>{const a=latest[h.id];const cad=h.audit_cadence_days||30;const overdue=!a||daysAgo(a.audit_date)>cad;
+  const rows=activeHubs.map(h=>{const a=latest[h.id];const cad=AUDIT_EVERY_DAYS;const overdue=!a||daysAgo(a.audit_date)>cad;
     return `<tr${a?` style="cursor:pointer" onclick="openAudit('${a.id}')"`:''}><td>${esc(h.name)}</td><td>${esc(h.city)}</td>
       <td>${a?f1(a.overall_score):'—'}</td>
       <td>${a?`<span class="pill" style="background:${ratingColor(a.rating)};color:#fff">${esc(a.rating)}</span>`:'—'}</td>
