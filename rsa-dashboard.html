@@ -64,6 +64,7 @@ svg text{font-family:inherit}
 <div class="tabs" id="tabs">
   <button class="tab on" data-t="ov">Overview &amp; trend</button>
   <button class="tab" data-t="fl">Faults &amp; RNR</button>
+  <button class="tab" data-t="tr">TAT &amp; resolution</button>
   <button class="tab" data-t="pc">Porter cost</button>
   <button class="tab" data-t="tm">Technician &amp; HO team</button>
 </div>
@@ -75,7 +76,9 @@ const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI
 const HDR={apikey:ANON,Authorization:'Bearer '+ANON};
 const CITY_NAME={BLR:'Bangalore',NCR:'NCR',HYD:'Hyderabad',MUM:'Mumbai',CHN:'Chennai'};
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-let D=null,TAB='ov',CITIES_DONE=false;
+let D=null,T=null,TAB='ov',CITIES_DONE=false;
+const LBL={RESOLVED_ON_CALL:'Resolved on call',PULLED_FOR_HUB_REPAIR:'Pulled for hub repair',FIXED_ON_SITE:'Fixed on site',SCOOTER_REPLACED:'Scooter replaced',PORTER_BOOKED:'Porter booked',TECHNICIAN_DISPATCHED:'Technician dispatched',CUSTOMER_VISIT_HUB:'Rider visits hub','(blank)':'(not filled)'};
+function lb(k){return LBL[k]||CITY_NAME[k]||k;}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 function ist(){return new Date(Date.now()+5.5*3600*1000);}
 function iso(d){return d.toISOString().slice(0,10);}
@@ -160,6 +163,24 @@ function viewPc(){
    (pf.map(x=>'<tr><td>'+esc(x.fault)+'</td><td><span class="bar" style="width:'+Math.round(200*x.cost/mx)+'px"></span></td><td class="num">'+inr(x.cost)+'</td></tr>').join('')||'<tr><td colspan="3">'+empty('Nothing to show')+'</td></tr>')+'</tbody></table></div></div>';
   return h;
 }
+function viewTr(){
+  if(!T)return empty('Could not load this tab.');
+  var tot=T.total||0;function sh(n){return tot?p1(100*n/tot):'—';}
+  function dist(rows,order){var m={};(rows||[]).forEach(r=>m[r.k]=r.n);var mx=Math.max.apply(null,order.map(o=>m[o]||0).concat([1]));
+    return order.map(o=>'<tr><td>'+o+'</td><td class="num">'+n0(m[o]||0)+'</td><td class="num">'+sh(m[o]||0)+'</td><td><span class="bar" style="width:'+Math.round(160*(m[o]||0)/mx)+'px"></span></td></tr>').join('');}
+  var h='<div class="grid2"><div class="card"><div class="card-hd"><h2>Time to first response</h2><span class="sub">target 3 min</span></div><div class="tw"><table><thead><tr><th>Within</th><th class="num">Tickets</th><th class="num">Share</th><th></th></tr></thead><tbody>'+dist(T.ackb,['0–3 min','4–10 min','11–30 min','Over 30 min','Not recorded'])+'</tbody></table></div></div>'+
+   '<div class="card"><div class="card-hd"><h2>Time to close</h2><span class="sub">raised to resolved · target 60 min</span></div><div class="tw"><table><thead><tr><th>Within</th><th class="num">Tickets</th><th class="num">Share</th><th></th></tr></thead><tbody>'+dist(T.buckets,['0–30 min','31–60 min','1–2 h','2–4 h','Over 4 h','Not closed'])+'</tbody></table></div></div></div>';
+  h+='<div class="card"><div class="card-hd"><h2>Resolution type</h2><span class="sub">how each ticket ended, and how long that route takes</span></div><div class="tw"><table><thead><tr><th>Resolution</th><th class="num">Tickets</th><th class="num">Share</th><th class="num">Median first response</th><th class="num">Median close</th><th class="num">Slowest 10% close</th><th class="num">Closed in 60 min</th><th class="num">Porter cost</th></tr></thead><tbody>'+
+   ((T.res||[]).map(x=>'<tr><td>'+esc(lb(x.k))+'</td><td class="num">'+n0(x.n)+'</td><td class="num">'+p1(x.pct)+'</td><td class="num">'+(x.med_ack==null?'—':x.med_ack+' min')+'</td><td class="num">'+mins(x.med_total)+'</td><td class="num">'+mins(x.p90_total)+'</td><td class="num">'+p1(x.within60)+'</td><td class="num">'+inr(x.porter)+'</td></tr>').join('')||'<tr><td colspan="8">'+empty('No tickets')+'</td></tr>')+'</tbody></table></div></div>';
+  h+='<div class="grid2"><div class="card"><div class="card-hd"><h2>Final action type</h2><span class="sub">last action taken on the ticket</span></div><div class="tw"><table><thead><tr><th>Action</th><th class="num">Tickets</th><th class="num">Share</th><th class="num">Median close</th></tr></thead><tbody>'+
+   ((T.act||[]).map(x=>'<tr><td>'+esc(lb(x.k))+'</td><td class="num">'+n0(x.n)+'</td><td class="num">'+p1(x.pct)+'</td><td class="num">'+mins(x.med_total)+'</td></tr>').join('')||'<tr><td colspan="4">'+empty('No tickets')+'</td></tr>')+'</tbody></table></div></div>'+
+   '<div class="card"><div class="card-hd"><h2>First action vs. changes of plan</h2><span class="sub">first action recorded, and how often the action changed</span></div><div class="tw"><table><thead><tr><th>First action</th><th class="num">Tickets</th></tr></thead><tbody>'+
+   ((T.first||[]).map(x=>'<tr><td>'+esc(lb(x.k))+'</td><td class="num">'+n0(x.n)+'</td></tr>').join(''))+'</tbody></table>'+
+   '<table><thead><tr><th>Times the action changed</th><th class="num">Tickets</th></tr></thead><tbody>'+((T.changes||[]).map(x=>'<tr><td>'+(x.k>=3?'3 or more':x.k===0?'Never':x.k)+'</td><td class="num">'+n0(x.n)+'</td></tr>').join(''))+'</tbody></table></div></div></div>';
+  function tb(title,rows,first){return '<div class="card"><div class="card-hd"><h2>'+title+'</h2></div><div class="tw"><table><thead><tr><th>'+first+'</th><th class="num">Tickets</th><th class="num">Median first response</th><th class="num">Within 3 min</th><th class="num">Median close</th><th class="num">Closed in 60 min</th></tr></thead><tbody>'+
+    ((rows||[]).map(x=>'<tr><td>'+esc(lb(x.k))+'</td><td class="num">'+n0(x.n)+'</td><td class="num">'+(x.med_ack==null?'—':x.med_ack+' min')+'</td><td class="num">'+p1(x.ack3)+'</td><td class="num">'+mins(x.med_total)+'</td><td class="num">'+p1(x.close60)+'</td></tr>').join('')||'<tr><td colspan="6">'+empty('No tickets')+'</td></tr>')+'</tbody></table></div></div>';}
+  return h+tb('By city',T.bycity,'City')+tb('By shift',T.byshift,'Shift');
+}
 function viewTm(){
   var t=D.tech||[],o=D.ho||[];
   var h='<div class="card"><div class="card-hd"><h2>Technicians</h2><span class="sub">5 or more tickets in range · fix rate = fixed on site ÷ tickets handled</span></div><div class="tw"><table><thead><tr><th>Technician</th><th>City</th><th class="num">Tickets</th><th class="num">Fixed on site</th><th class="num">Median fix time</th><th class="num">Rider rating</th></tr></thead><tbody>'+
@@ -171,7 +192,7 @@ function viewTm(){
 function render(){
   var b=document.getElementById('body');
   if(!D){return;}
-  b.innerHTML=TAB==='ov'?viewOv():TAB==='fl'?viewFl():TAB==='pc'?viewPc():viewTm();
+  b.innerHTML=TAB==='ov'?viewOv():TAB==='fl'?viewFl():TAB==='tr'?viewTr():TAB==='pc'?viewPc():viewTm();
 }
 function token(){try{var s=JSON.parse(localStorage.getItem('sb_session')||'{}');return s.access_token||ANON;}catch(e){return ANON;}}
 async function load(){
@@ -183,6 +204,7 @@ async function load(){
     if(!r.ok){var m='';try{m=(await r.json()).message||'';}catch(e){}
       document.getElementById('body').innerHTML=empty(/No access/i.test(m)?'You do not have access to the RSA Dashboard. Ask an admin.':'Could not load. Please reload in a moment.');return;}
     D=await r.json();
+    try{var r2=await fetch(SB+'/rest/v1/rpc/rsa_dashboard_tat',{method:'POST',headers:{...HDR,Authorization:'Bearer '+token(),'Content-Type':'application/json'},body:JSON.stringify({p_from:from,p_to:to,p_city:city||null})});T=r2.ok?await r2.json():null;}catch(e){T=null;}
     if(!CITIES_DONE&&D.cities){var s=document.getElementById('f-city');D.cities.sort().forEach(c=>{var o=document.createElement('option');o.value=c;o.textContent=CITY_NAME[c]||c;s.appendChild(o);});CITIES_DONE=true;}
     document.getElementById('cmp').textContent='Compared with '+fd(D.range.prev_from)+' – '+fd(D.range.prev_to);
     document.getElementById('fresh').textContent='Latest ticket: '+fd(D.last_ticket)+' '+String(D.last_ticket).slice(11,16)+'.';
