@@ -20,12 +20,15 @@
   var markup = '<span class="bl-wrap" role="img" aria-label="Loading"><span class="bl-tyre">' + svg + '</span><span class="bl-road"></span></span>';
   window.bounceLoaderHTML = function () { return markup; };
 
-  var css = '.bl-wrap{position:relative;display:inline-block;width:46px;height:46px;vertical-align:middle;margin-right:8px}' +
-    '.bl-tyre{position:absolute;left:0;top:0;width:46px;height:46px}' +
-    '.bl-tyre svg{display:block;width:46px;height:46px;animation:bl-spin 1s linear infinite}' +
+  // two sizes only (10 Dec 2026): 22px next to a line of text, 40px alone in an empty panel
+  var css = '.bl-wrap{position:relative;display:inline-block;width:22px;height:22px;vertical-align:middle;margin-right:8px;flex:none}' +
+    '.bl-tyre{position:absolute;left:0;top:0;width:100%;height:100%}' +
+    '.bl-tyre svg{display:block;width:100%;height:100%;animation:bl-spin 1s linear infinite}' +
+    '.bl-lg{width:40px;height:40px;margin:0}' +
     '.bl-road{display:none}' +
-    '.bl-sp{display:inline-block!important;border:0!important;background:none!important;animation:none!important;padding:0!important;vertical-align:middle;width:22px!important;height:22px!important}div.bl-sp{display:block!important;width:34px!important;height:34px!important;margin:0 auto 8px!important}' +
+    '.bl-sp{display:inline-block!important;border:0!important;background:none!important;animation:none!important;padding:0!important;vertical-align:middle;width:22px!important;height:22px!important}div.bl-sp{display:block!important;width:40px!important;height:40px!important;margin:0 auto 8px!important}' +
     '.bl-sp svg{display:block;width:100%;height:100%;animation:bl-spin 1s linear infinite}' +
+    '.bl-sp.bl-blk{display:block!important;width:40px!important;height:40px!important;margin:0!important}.bl-cap{display:block;text-align:center;font:500 12px Inter,-apple-system,sans-serif;color:#64748b}' +
     '@keyframes bl-spin{to{transform:rotate(360deg)}}' +
     '@media (prefers-reduced-motion:reduce){.bl-tyre svg{animation-duration:4s}}';
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
@@ -45,6 +48,19 @@
   function swapSpin(e) {
     if (!e || e.__bl || e.closest('button,[data-noloader],.bl-wrap,#bb-pill')) return;
     e.__bl = 1; e.classList.add('bl-sp'); e.innerHTML = window.bounceTyreSVG();
+    // same look as an empty panel: a spinner standing alone, or a block spinner above a line of text, becomes
+    // the 40px tyre with "Loading…" under it; a small inline spinner beside text stays 22px
+    var p = e.parentNode; if (!p || p.nodeType !== 1) return;
+    var rest = [].filter.call(p.childNodes, function (n) { return n !== e && !(n.nodeType === 3 && !n.nodeValue.trim()); });
+    var alone = rest.length === 0, block = e.tagName === 'DIV';
+    if (alone || (block && rest.length === 1 && rest[0].nodeType === 3)) {
+      e.classList.add('bl-blk');
+      if (/^(TD|TH)$/.test(p.tagName)) { p.style.textAlign = 'center'; e.style.setProperty('margin', '0 auto 6px', 'important'); }   // a table cell must stay a cell
+      else { p.style.display = 'flex'; p.style.flexDirection = 'column'; p.style.alignItems = 'center'; p.style.justifyContent = 'center'; p.style.gap = '6px'; }
+      var c = document.createElement('span'); c.className = 'bl-cap'; c.setAttribute('data-noloader', '');
+      if (alone) { c.textContent = 'Loading…'; p.appendChild(c); }
+      else { c.textContent = rest[0].nodeValue.trim(); p.replaceChild(c, rest[0]); }
+    }
   }
   function scan(root) {
     if (root && root.nodeType === 1) { if (root.matches && root.matches(SPN)) swapSpin(root); if (root.querySelectorAll) root.querySelectorAll(SPN).forEach(swapSpin); }

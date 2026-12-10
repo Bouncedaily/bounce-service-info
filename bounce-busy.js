@@ -39,6 +39,7 @@
       '#bb-pill.on{display:flex}#bb-pill.err{background:#b91c1c}' +
       '#bb-pill .bb-dot{width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;animation:bb-spin .8s linear infinite;flex:none}' +
       '#bb-pill.err .bb-dot{display:none}#bb-pill button{all:unset;cursor:pointer;font-weight:700;text-decoration:underline;margin-left:4px}' +
+      '.bb-dash{animation:bb-pulse 1.1s ease-in-out infinite}@keyframes bb-pulse{50%{opacity:.25}}' +
       '@keyframes bb-spin{to{transform:rotate(360deg)}}@media print{#bb-bar,#bb-pill{display:none!important}}';
     var st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
     bar = document.createElement('div'); bar.id = 'bb-bar';
@@ -47,14 +48,18 @@
     txt = el.querySelector('.bb-txt');
     document.body.appendChild(bar); document.body.appendChild(el);
     if (!window.bounceLoaderHTML) {   // load the tyre artwork if the page didn't include it
-      var ls = document.createElement('script'); ls.src = 'bounce-loader.js?v=6'; ls.onload = scanBlanks; document.head.appendChild(ls);
+      var ls = document.createElement('script'); ls.src = 'bounce-loader.js?v=7'; ls.onload = scanBlanks; document.head.appendChild(ls);
     }
   }
   // Rolling tyre inside every blank panel (empty chart / table body) while data loads.
-  var phTimer = null, phEls = [];
+  var phTimer = null, phEls = [], dashEls = [], fallback = null;
   function blank(e) {
-    if (e.offsetHeight < 120 || e.offsetWidth < 220 || /^(SCRIPT|STYLE|SELECT|TEXTAREA|INPUT|BUTTON)$/.test(e.tagName)) return false;
-    if (e.id === 'bb-pill' || e.id === 'bb-bar' || e.closest('[data-noloader],.bl-wrap,.bb-ph')) return false;
+    // size from the bounding box: SVG elements have no offsetHeight, which used to let the tyre's own drawing
+    // count as an "empty panel" and put a big tyre on top of the small one (covering "Loading…" text)
+    var r = e.getBoundingClientRect();
+    if (r.height < 120 || r.width < 220 || /^(SCRIPT|STYLE|SELECT|TEXTAREA|INPUT|BUTTON)$/.test(e.tagName)) return false;
+    if (e.id === 'bb-pill' || e.id === 'bb-bar' || e.closest('[data-noloader],.bl-wrap,.bl-sp,.bb-ph')) return false;
+    if (e.querySelector('.bl-wrap,.bl-sp')) return false;   // already shows a tyre
     if ((e.innerText || '').trim()) return false;
     return !e.querySelector('img,input,select,button,iframe,video');
   }
@@ -73,17 +78,34 @@
       if (host.__bbph) return;
       var d = document.createElement('div'); d.className = 'bb-ph'; d.setAttribute('data-noloader', '');
       d.style.cssText = 'position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:5';
-      d.innerHTML = window.bounceLoaderHTML();
+      d.style.flexDirection = 'column'; d.style.gap = '6px';
+      d.innerHTML = window.bounceLoaderHTML().replace('class="bl-wrap"', 'class="bl-wrap bl-lg"') + '<span style="font:500 12px Inter,-apple-system,sans-serif;color:#64748b">Loading…</span>';
       var cs = getComputedStyle(host); if (cs.position === 'static') { host.__bbpos = 1; host.style.position = 'relative'; }
       host.appendChild(d); host.__bbph = d; phEls.push(host);
     });
+    // number tiles still showing "—" pulse gently, so they read as loading rather than "no data" (big numbers only, not legends)
+    root.querySelectorAll('div,span,strong,b,td').forEach(function (e) {
+      if (!e.__bbdash && e.children.length === 0 && (e.textContent || '').trim() === '—' && !e.closest('[data-noloader]') && parseFloat(getComputedStyle(e).fontSize) >= 16) { e.__bbdash = 1; e.classList.add('bb-dash'); dashEls.push(e); }
+    });
+    // a page that has drawn nothing yet (no tyre anywhere on screen) gets one tyre in the middle
+    var any = [].some.call(document.querySelectorAll('.bl-wrap,.bl-sp'), function (t) { var b = t.getBoundingClientRect(); return b.width > 0 && b.top < innerHeight && b.bottom > 0 && !t.closest('#bb-fallback'); });
+    if (!any && !fallback) {
+      fallback = document.createElement('div'); fallback.id = 'bb-fallback'; fallback.setAttribute('data-noloader', '');
+      fallback.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:50';
+      fallback.innerHTML = window.bounceLoaderHTML().replace('class="bl-wrap"', 'class="bl-wrap bl-lg"') + '<span style="font:500 12px Inter,-apple-system,sans-serif;color:#64748b">Loading…</span>';
+      document.body.appendChild(fallback);
+    } else if (any && fallback) { fallback.remove(); fallback = null; }
   }
   function dropPh(e) {
     if (e.__bbph && e.__bbph.parentNode) e.__bbph.parentNode.removeChild(e.__bbph);
     if (e.__bbpos) e.style.position = '';
     e.__bbph = null; e.__bbpos = 0; phEls = phEls.filter(function (x) { return x !== e; });
   }
-  function clearPh() { phEls.slice().forEach(dropPh); clearInterval(phTimer); phTimer = null; }
+  function clearPh() {
+    phEls.slice().forEach(dropPh); clearInterval(phTimer); phTimer = null;
+    dashEls.forEach(function (e) { e.classList.remove('bb-dash'); e.__bbdash = 0; }); dashEls = [];
+    if (fallback) { fallback.remove(); fallback = null; }
+  }
 
   function setText(t) { build(); if (txt) txt.textContent = t; }
   function show() {
