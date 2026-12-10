@@ -19,12 +19,12 @@
   var markup = '<span class="bl-wrap" role="img" aria-label="Loading"><span class="bl-tyre">' + svg + '</span><span class="bl-road"></span></span>';
   window.bounceLoaderHTML = function () { return markup; };
 
-  var css = '.bl-wrap{position:relative;display:inline-block;width:128px;height:52px;vertical-align:middle;margin-right:8px}' +
-    '.bl-tyre{position:absolute;left:0;bottom:4px;width:46px;height:46px;animation:bl-roll 1.7s ease-in-out infinite alternate}' +
-    '.bl-tyre svg{display:block;width:46px;height:46px;animation:bl-spin 1.7s ease-in-out infinite alternate}' +
-    '.bl-road{position:absolute;left:0;right:0;bottom:2px;height:2px;border-radius:2px;background:currentColor;opacity:.18}' +
-    '@keyframes bl-roll{to{transform:translateX(82px)}}@keyframes bl-spin{to{transform:rotate(205deg)}}' +
-    '@media (prefers-reduced-motion:reduce){.bl-tyre,.bl-tyre svg{animation-duration:6s}}';
+  var css = '.bl-wrap{position:relative;display:inline-block;width:46px;height:46px;vertical-align:middle;margin-right:8px}' +
+    '.bl-tyre{position:absolute;left:0;top:0;width:46px;height:46px}' +
+    '.bl-tyre svg{display:block;width:46px;height:46px;animation:bl-spin 1s linear infinite}' +
+    '.bl-road{display:none}' +
+    '@keyframes bl-spin{to{transform:rotate(360deg)}}' +
+    '@media (prefers-reduced-motion:reduce){.bl-tyre svg{animation-duration:4s}}';
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
   var RX = /^\s*(Loading|Fetching|Refreshing|Calculating|Please wait)[A-Za-z0-9\s.…—\-'\/&,()]{0,60}$/i;

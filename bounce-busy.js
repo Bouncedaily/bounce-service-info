@@ -47,7 +47,7 @@
     txt = el.querySelector('.bb-txt');
     document.body.appendChild(bar); document.body.appendChild(el);
     if (!window.bounceLoaderHTML) {   // load the tyre artwork if the page didn't include it
-      var ls = document.createElement('script'); ls.src = 'bounce-loader.js?v=3'; ls.onload = scanBlanks; document.head.appendChild(ls);
+      var ls = document.createElement('script'); ls.src = 'bounce-loader.js?v=4'; ls.onload = scanBlanks; document.head.appendChild(ls);
     }
   }
   // Rolling tyre inside every blank panel (empty chart / table body) while data loads.
