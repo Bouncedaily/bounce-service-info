@@ -1485,7 +1485,7 @@ function mtRunwayMatrix(hubs, src, tools) {
   const body = RUNWAY_BUCKETS.map(b => `<tr><td>${b[0]}</td>${hubs.map(h => cell(b, h)).join('')}${cell(b, null)}</tr>`).join('')
     + `<tr class="mt-total"><td>Total</td>${hubs.map(h => cell(ALL, h)).join('')}${cell(ALL, null)}</tr>`
     + `<tr class="mt-total"><td>Avg days left (capped at 365)</td>${hubs.map(h => `<td>${avg(h)}</td>`).join('')}<td style="border-left:1px solid #e5e7eb"></td></tr>`
-    + `<tr class="mt-total"><td title="Live hubs: when closing stock was last pulled from the live inventory report (MSL qty still comes from the sheet). Other hubs: when the hub last changed its MSL tab, as seen by the sync">Stock synced / sheet updated</td>${hubs.map(h => { const m = (HUB_META || {})[h]; if (m && m.live_stock && m.stock_synced_at) { return `<td title="Closing stock is live from the inventory report. The MSL sheet tab last changed: ${hubAgeLabel(h)}" style="font-weight:600;color:#15803d">Live · ${stockSyncLabel(m.stock_synced_at)}<div style="font-weight:400;font-size:10px;color:#6b7280">MSL sheet: ${hubAgeLabel(h)}</div></td>`; } const d = hubAgeDays(h); return `<td style="font-weight:600;color:${d == null ? 'inherit' : d >= STALE_DAYS ? '#b91c1c' : '#15803d'}">${hubAgeLabel(h)}<div style="font-weight:400;font-size:10px;color:#6b7280">sheet stock</div></td>`; }).join('')}<td style="border-left:1px solid #e5e7eb"></td></tr>`;
+    + `<tr class="mt-total"><td title="Live hubs: when closing stock was last pulled from the live inventory report (MSL qty still comes from the sheet). Other hubs: when the hub last changed its MSL tab, as seen by the sync">Stock synced / sheet updated</td>${hubs.map(h => { const m = (HUB_META || {})[h]; if (m && m.live_stock && m.stock_synced_at) { return `<td title="Closing stock is live from the inventory report. MSL is calculated in the system (weekly average of the last 90 days + 25%) and refreshed on the 1st of every month. The Google Sheet is not used for this hub." style="font-weight:600;color:#15803d">Live · ${stockSyncLabel(m.stock_synced_at)}<div style="font-weight:400;font-size:10px;color:#6b7280">MSL as of ${m.msl_snapshot_date ? mslSnapLabel(m.msl_snapshot_date) : '—'}</div></td>`; } const d = hubAgeDays(h); return `<td style="font-weight:600;color:${d == null ? 'inherit' : d >= STALE_DAYS ? '#b91c1c' : '#15803d'}">${hubAgeLabel(h)}<div style="font-weight:400;font-size:10px;color:#6b7280">sheet stock</div></td>`; }).join('')}<td style="border-left:1px solid #e5e7eb"></td></tr>`;
   return `<div class="mt-card">${head}<div class="mt-scroll"><table><thead><tr><th>Runway</th>${hubs.map(h => `<th>${h}</th>`).join('')}<th style="border-left:1px solid #e5e7eb">Total</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
 }
 
@@ -1683,7 +1683,7 @@ let HUB_META = null;
 async function loadHubMeta() {
   if (HUB_META) return HUB_META;
   try {
-    const r = await fetch(`${INFO_URL}/rest/v1/hub_msl_meta?select=hub_name,last_changed_at,last_synced_at,first_seen_at,live_stock,stock_synced_at`, { headers: { apikey: INFO_KEY, Authorization: 'Bearer ' + INFO_KEY } });
+    const r = await fetch(`${INFO_URL}/rest/v1/hub_msl_meta?select=hub_name,last_changed_at,last_synced_at,first_seen_at,live_stock,stock_synced_at,msl_snapshot_date`, { headers: { apikey: INFO_KEY, Authorization: 'Bearer ' + INFO_KEY } });
     const rows = r.ok ? await r.json() : [];
     HUB_META = {}; rows.forEach(m => { HUB_META[m.hub_name] = m; });
   } catch (e) { HUB_META = {}; }
@@ -1700,6 +1700,7 @@ function hubAgeLabel(h) {
   const txt = d === 0 ? 'Today' : d === 1 ? '1 day ago' : `${d} days ago`;
   return since && d > 0 ? `${d}+ days` : txt;
 }
+function mslSnapLabel(d) { const [y, m, dd] = String(d).split('-'); return `${+dd} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m - 1]}`; }
 function stockSyncLabel(iso) {
   const t = new Date(iso), ist = x => new Date(x.getTime() + 19800000).toISOString();
   const hm = ist(t).slice(11, 16) + ' IST';
