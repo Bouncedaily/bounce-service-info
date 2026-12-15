@@ -2077,7 +2077,7 @@ function mtDraw() {
   const arrow = k => MT_VIEW.key === k ? (MT_VIEW.dir > 0 ? ' ▲' : ' ▼') : '';
   document.getElementById('mtBody').innerHTML = `<table><thead><tr>${MT_COLS.map(c => `<th data-k="${c[0]}" ${c[3] ? 'style="text-align:right"' : ''} title="Sort">${c[1]}${arrow(c[0])}</th>`).join('')}</tr></thead><tbody>${rows.map(r => {
     const d = (r.closing_stock != null && r.msl_qty != null) ? r.closing_stock - r.msl_qty : null;
-    return `<tr><td>${esc(r.hub_name)}</td><td>${mtCity(r.hub_name)}</td><td class="mt-part">${esc(r.part_name)}</td><td style="color:#64748b">${esc(r.part_number)}</td><td>${esc(mtCat(r))}</td><td>${mtFsn(r)}</td><td style="text-align:right">${r.msl_qty ?? '—'}</td><td style="text-align:right">${r.closing_stock ?? '—'}${r._merged ? `<div style="font-size:10px;color:#64748b;font-weight:400">Refurb ${r._refurb_stock ?? 0} · New ${r._new_stock ?? 0}</div>` : ''}</td><td style="text-align:right;color:${d < 0 ? '#b91c1c' : 'inherit'}">${d == null ? '—' : (d > 0 ? '+' : '') + d}</td><td style="text-align:right;${r.runway_days != null && r.runway_days <= 0 ? 'color:#b91c1c;font-weight:700' : ''}">${r.runway_days == null ? '—' : Math.max(0, r.runway_days)}</td><td>${esc(r.status || 'Not counted')}${r._group_ok ? `<div style="font-size:10px;color:#64748b;font-weight:400" title="Another part in this group has stock, so this one is not counted as short">any in group: ${esc(r._group)}</div>` : ''}</td></tr>`;
+    return `<tr><td>${esc(r.hub_name)}</td><td>${mtCity(r.hub_name)}</td><td class="mt-part">${esc(r.part_name)}</td><td style="color:#64748b">${esc(r.part_number)}</td><td>${esc(mtCat(r))}</td><td>${mtFsn(r)}</td><td style="text-align:right">${r.msl_qty ?? '—'}</td><td style="text-align:right">${r.closing_stock ?? '—'}${r._members ? `<div style="font-size:10px;color:#64748b;font-weight:400" title="Group: stock and MSL are summed over all parts of the group">${r._members.map(x => esc(x.pn) + ' ' + (x.stock ?? '—') + '/' + (x.msl ?? '—')).join(' · ')}</div>` : ''}${r._merged ? `<div style="font-size:10px;color:#64748b;font-weight:400">Refurb ${r._refurb_stock ?? 0} · New ${r._new_stock ?? 0}</div>` : ''}</td><td style="text-align:right;color:${d < 0 ? '#b91c1c' : 'inherit'}">${d == null ? '—' : (d > 0 ? '+' : '') + d}</td><td style="text-align:right;${r.runway_days != null && r.runway_days <= 0 ? 'color:#b91c1c;font-weight:700' : ''}">${r.runway_days == null ? '—' : Math.max(0, r.runway_days)}</td><td>${esc(r.status || 'Not counted')}</td></tr>`;
   }).join('') || '<tr><td colspan="11" style="color:#64748b">No lines match the search.</td></tr>'}</tbody></table>`;
 }
 function mtCsv() {
@@ -2213,34 +2213,46 @@ function mergeRefurb(rows) {
 }
 
 // ---- Part grouping (part_master.part_grouping) -------------------------------
-// Parts in the same group are interchangeable (old/new variant, refurb, other model). In a hub, if ANY part of the group has stock
-// (> 0) the group is fine, so a member sitting below its own MSL is not counted as short. Only when NO part of the group has stock
-// does the shortage stand.
+// Parts in one group are interchangeable (old/new variant, refurb, other model). Per hub the group is ONE line:
+// MSL = sum of the MSL of all its parts, stock = sum of the stock of all its parts. Stock above MSL = excess, equal = OK,
+// below = short (e.g. group MSL 30, group stock 28 = not fulfilled, even if one part has plenty).
 let PART_GROUP = null;
+const pgKey = pn => String(pn || '').trim().toUpperCase();
 async function loadPartGroups() {
   if (PART_GROUP) return PART_GROUP;
   try {
     const r = await fetch(`${INFO_URL}/rest/v1/part_master?select=part_number,part_grouping&part_grouping=not.is.null&limit=2000`, { headers: { apikey: INFO_KEY, Authorization: 'Bearer ' + INFO_KEY } });
     const rows = r.ok ? await r.json() : [];
-    PART_GROUP = {}; rows.forEach(x => { PART_GROUP[String(x.part_number).trim().toUpperCase()] = x.part_grouping; });
+    PART_GROUP = {}; rows.forEach(x => { PART_GROUP[pgKey(x.part_number)] = x.part_grouping; });
   } catch (e) { PART_GROUP = {}; }
   return PART_GROUP;
 }
 function applyGroups(rows) {
-  const grp = PART_GROUP || {}, key = r => r.hub_name + '|' + grp[String(r.part_number || '').trim().toUpperCase()];
-  const inStock = new Set(), size = {};
+  const grp = PART_GROUP || {}, num = v => (v == null || v === '') ? null : +v;
+  const buckets = {};
+  rows.forEach(r => { const g = grp[pgKey(r.part_number)]; if (g) (buckets[r.hub_name + '|' + g] = buckets[r.hub_name + '|' + g] || []).push(r); });
+  const done = new Set(), out = [];
   rows.forEach(r => {
-    const g = grp[String(r.part_number || '').trim().toUpperCase()]; if (!g) return;
-    size[key(r)] = (size[key(r)] || 0) + 1;
-    if (+r.closing_stock > 0) inStock.add(key(r));
+    const g = grp[pgKey(r.part_number)];
+    if (!g) { out.push(r); return; }
+    const k = r.hub_name + '|' + g, list = buckets[k];
+    if (list.length < 2) { out.push(r); return; }          // only one part of the group in this hub: nothing to combine
+    if (done.has(k)) return;
+    done.add(k);
+    const sum = f => { const v = list.map(f).map(num).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
+    const stock = sum(x => x.closing_stock), msl = sum(x => x.msl_qty);
+    const rep = list.slice().sort((a, b) => (num(b.msl_qty) || 0) - (num(a.msl_qty) || 0))[0];
+    const m = Object.assign({}, rep, { part_name: g, closing_stock: stock, msl_qty: msl, msl_fulfillment: null, _group: g, _members: list.map(x => ({ pn: x.part_number, name: x.part_name, stock: num(x.closing_stock), msl: num(x.msl_qty) })) });
+    if (stock == null) m.status = null;
+    else if (msl == null) m.status = list.map(x => x.status).find(Boolean) || null;
+    else m.status = stock > msl ? 'Excess' : stock === msl ? 'OK → match' : 'Short → order';
+    const rate = x => { const st = num(x.closing_stock), rw = num(x.runway_days); return st > 0 && rw > 0 ? st / rw : 0; };
+    const rt = list.reduce((a, x) => a + rate(x), 0);
+    if (rt > 0 && stock != null) m.runway_days = Math.min(Math.round(stock / rt), 3645);
+    else { const rws = list.map(x => num(x.runway_days)).filter(v => v != null); m.runway_days = rws.length ? ((Math.max(...rws) <= 0 && stock > 0) ? null : Math.max(...rws)) : null; }
+    out.push(m);
   });
-  return rows.map(r => {
-    const g = grp[String(r.part_number || '').trim().toUpperCase()];
-    if (!g || size[key(r)] < 2) return r;
-    r = Object.assign({}, r, { _group: g });
-    if (inStock.has(key(r)) && /^short/i.test(r.status || '')) { r.status = 'OK → match'; r._group_ok = true; }
-    return r;
-  });
+  return out;
 }
 
 async function load() {
@@ -2262,7 +2274,7 @@ async function load() {
   }
   const url = `${INFO_URL}/rest/v1/hub_msl?${qs}&order=part_name.asc&limit=10000`;
   const res = await fetch(url, { headers: { 'apikey': INFO_KEY, 'Authorization': 'Bearer ' + INFO_KEY } });
-  allData = applyGroups(mergeRefurb(await res.json()));
+  allData = mergeRefurb(applyGroups(await res.json()));
   await loadBlocked();
   document.getElementById('lastUpd').textContent = 'Last loaded: ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
   const syncedAt = allData.find(r => r.synced_at);
