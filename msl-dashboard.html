@@ -2077,7 +2077,7 @@ function mtDraw() {
   const arrow = k => MT_VIEW.key === k ? (MT_VIEW.dir > 0 ? ' ▲' : ' ▼') : '';
   document.getElementById('mtBody').innerHTML = `<table><thead><tr>${MT_COLS.map(c => `<th data-k="${c[0]}" ${c[3] ? 'style="text-align:right"' : ''} title="Sort">${c[1]}${arrow(c[0])}</th>`).join('')}</tr></thead><tbody>${rows.map(r => {
     const d = (r.closing_stock != null && r.msl_qty != null) ? r.closing_stock - r.msl_qty : null;
-    return `<tr><td>${esc(r.hub_name)}</td><td>${mtCity(r.hub_name)}</td><td class="mt-part">${esc(r.part_name)}</td><td style="color:#64748b">${esc(r.part_number)}</td><td>${esc(mtCat(r))}</td><td>${mtFsn(r)}</td><td style="text-align:right">${r.msl_qty ?? '—'}</td><td style="text-align:right">${r.closing_stock ?? '—'}${r._merged ? `<div style="font-size:10px;color:#64748b;font-weight:400">Refurb ${r._refurb_stock ?? 0} · New ${r._new_stock ?? 0}</div>` : ''}</td><td style="text-align:right;color:${d < 0 ? '#b91c1c' : 'inherit'}">${d == null ? '—' : (d > 0 ? '+' : '') + d}</td><td style="text-align:right;${r.runway_days != null && r.runway_days <= 0 ? 'color:#b91c1c;font-weight:700' : ''}">${r.runway_days == null ? '—' : Math.max(0, r.runway_days)}</td><td>${esc(r.status || 'Not counted')}</td></tr>`;
+    return `<tr><td>${esc(r.hub_name)}</td><td>${mtCity(r.hub_name)}</td><td class="mt-part">${esc(r.part_name)}</td><td style="color:#64748b">${esc(r.part_number)}</td><td>${esc(mtCat(r))}</td><td>${mtFsn(r)}</td><td style="text-align:right">${r.msl_qty ?? '—'}</td><td style="text-align:right">${r.closing_stock ?? '—'}${r._merged ? `<div style="font-size:10px;color:#64748b;font-weight:400">Refurb ${r._refurb_stock ?? 0} · New ${r._new_stock ?? 0}</div>` : ''}</td><td style="text-align:right;color:${d < 0 ? '#b91c1c' : 'inherit'}">${d == null ? '—' : (d > 0 ? '+' : '') + d}</td><td style="text-align:right;${r.runway_days != null && r.runway_days <= 0 ? 'color:#b91c1c;font-weight:700' : ''}">${r.runway_days == null ? '—' : Math.max(0, r.runway_days)}</td><td>${esc(r.status || 'Not counted')}${r._group_ok ? `<div style="font-size:10px;color:#64748b;font-weight:400" title="Another part in this group has stock, so this one is not counted as short">any in group: ${esc(r._group)}</div>` : ''}</td></tr>`;
   }).join('') || '<tr><td colspan="11" style="color:#64748b">No lines match the search.</td></tr>'}</tbody></table>`;
 }
 function mtCsv() {
@@ -2212,7 +2212,39 @@ function mergeRefurb(rows) {
   return out.filter(x => !x._merged).map(x => merged[x.hub_name + '|' + x.part_number] || x);
 }
 
+// ---- Part grouping (part_master.part_grouping) -------------------------------
+// Parts in the same group are interchangeable (old/new variant, refurb, other model). In a hub, if ANY part of the group has stock
+// (> 0) the group is fine, so a member sitting below its own MSL is not counted as short. Only when NO part of the group has stock
+// does the shortage stand.
+let PART_GROUP = null;
+async function loadPartGroups() {
+  if (PART_GROUP) return PART_GROUP;
+  try {
+    const r = await fetch(`${INFO_URL}/rest/v1/part_master?select=part_number,part_grouping&part_grouping=not.is.null&limit=2000`, { headers: { apikey: INFO_KEY, Authorization: 'Bearer ' + INFO_KEY } });
+    const rows = r.ok ? await r.json() : [];
+    PART_GROUP = {}; rows.forEach(x => { PART_GROUP[String(x.part_number).trim().toUpperCase()] = x.part_grouping; });
+  } catch (e) { PART_GROUP = {}; }
+  return PART_GROUP;
+}
+function applyGroups(rows) {
+  const grp = PART_GROUP || {}, key = r => r.hub_name + '|' + grp[String(r.part_number || '').trim().toUpperCase()];
+  const inStock = new Set(), size = {};
+  rows.forEach(r => {
+    const g = grp[String(r.part_number || '').trim().toUpperCase()]; if (!g) return;
+    size[key(r)] = (size[key(r)] || 0) + 1;
+    if (+r.closing_stock > 0) inStock.add(key(r));
+  });
+  return rows.map(r => {
+    const g = grp[String(r.part_number || '').trim().toUpperCase()];
+    if (!g || size[key(r)] < 2) return r;
+    r = Object.assign({}, r, { _group: g });
+    if (inStock.has(key(r)) && /^short/i.test(r.status || '')) { r.status = 'OK → match'; r._group_ok = true; }
+    return r;
+  });
+}
+
 async function load() {
+  await loadPartGroups();
   await loadFsn();
   await loadHubMeta();
   const hub  = document.getElementById('hubSel').value;
@@ -2230,7 +2262,7 @@ async function load() {
   }
   const url = `${INFO_URL}/rest/v1/hub_msl?${qs}&order=part_name.asc&limit=10000`;
   const res = await fetch(url, { headers: { 'apikey': INFO_KEY, 'Authorization': 'Bearer ' + INFO_KEY } });
-  allData = mergeRefurb(await res.json());
+  allData = applyGroups(mergeRefurb(await res.json()));
   await loadBlocked();
   document.getElementById('lastUpd').textContent = 'Last loaded: ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
   const syncedAt = allData.find(r => r.synced_at);
