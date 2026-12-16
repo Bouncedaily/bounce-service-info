@@ -1528,6 +1528,7 @@ const mkN = v => (+v || 0).toLocaleString('en-IN');
 function mslKpiHtml() {
   const L = MT_ROWS.filter(r => (+r.msl_qty || 0) > 0), hubs = {};
   L.forEach(r => { const h = hubs[r.hub_name] || (hubs[r.hub_name] = { lines: 0, ok: 0, out: 0 }); h.lines++; if ((+r.closing_stock || 0) >= (+r.msl_qty || 0)) h.ok++; if ((+r.closing_stock || 0) <= 0) h.out++; });
+  MT_ROWS.forEach(r => { const h = hubs[r.hub_name]; if (h && r.stock_value != null && r.stock_value !== '') { h.val = (h.val || 0) + (+r.stock_value || 0); h.hasVal = true; } });
   const H = Object.keys(hubs).map(k => ({ hub: k, ...hubs[k], pct: hubs[k].lines ? hubs[k].ok / hubs[k].lines * 100 : 0 })).sort((a, b) => a.pct - b.pct);
   const ful = H.filter(h => h.ok === h.lines), okL = H.reduce((s, h) => s + h.ok, 0), all = H.reduce((s, h) => s + h.lines, 0);
   const outs = L.filter(r => (+r.closing_stock || 0) <= 0), fastOut = outs.filter(r => ((fsnOf(r) || {}).fsn) === 'Fast');
@@ -1545,8 +1546,8 @@ function mslKpiHtml() {
 }
 // Detail pop-up: search, a dropdown filter per chosen column, sort by header, CSV download
 let MK_POP = null;
-function mslKpiPopup(title, head, rows, filterCols, numCols) {
-  MK_POP = { title, head, rows, filterCols: filterCols || [], numCols: numCols || [], q: '', f: {}, sk: -1, sd: 1 };
+function mslKpiPopup(title, head, rows, filterCols, numCols, fmtCols) {
+  MK_POP = { title, head, rows, filterCols: filterCols || [], numCols: numCols || [], fmtCols: fmtCols || [], q: '', f: {}, sk: -1, sd: 1 };
   let m = document.getElementById('mkModal');
   if (!m) { m = document.createElement('div'); m.id = 'mkModal'; m.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:center;justify-content:center'; m.addEventListener('click', e => { if (e.target === m || e.target.dataset.close) m.remove(); }); document.body.appendChild(m); }
   const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -1576,7 +1577,7 @@ function mkRender() { const P = MK_POP, m = document.getElementById('mkModal'); 
   const L = mkFiltered();
   m.querySelector('#mkTitle').textContent = `${P.title} · showing ${L.length.toLocaleString('en-IN')} of ${P.rows.length.toLocaleString('en-IN')}`;
   const th = (h, i) => `<th data-mks="${i}" style="text-align:${P.numCols.includes(i) ? 'right' : 'left'};padding:6px 12px;border-bottom:1px solid #e5e7eb;position:sticky;top:0;background:#fff;cursor:pointer;user-select:none;white-space:nowrap" title="Click to sort">${esc(h)}${P.sk === i ? (P.sd > 0 ? ' ▲' : ' ▼') : ''}</th>`;
-  m.querySelector('#mkBody').innerHTML = `<table style="border-collapse:collapse;font-size:12px;width:auto"><thead><tr>${P.head.map(th).join('')}</tr></thead><tbody>${L.map(r => `<tr>${r.map((c, i) => `<td style="padding:5px 12px;border-bottom:1px solid #f1f5f9;white-space:nowrap;text-align:${P.numCols.includes(i) ? 'right' : 'left'}">${esc(c)}</td>`).join('')}</tr>`).join('') || `<tr><td style="padding:12px" colspan="${P.head.length}">Nothing matches.</td></tr>`}</tbody></table>`;
+  m.querySelector('#mkBody').innerHTML = `<table style="border-collapse:collapse;font-size:12px;width:auto"><thead><tr>${P.head.map(th).join('')}</tr></thead><tbody>${L.map(r => `<tr>${r.map((c, i) => `<td style="padding:5px 12px;border-bottom:1px solid #f1f5f9;white-space:nowrap;text-align:${P.numCols.includes(i) ? 'right' : 'left'}">${P.fmtCols.includes(i) && typeof c === 'number' ? c.toLocaleString('en-IN') : esc(c)}</td>`).join('')}</tr>`).join('') || `<tr><td style="padding:12px" colspan="${P.head.length}">Nothing matches.</td></tr>`}</tbody></table>`;
   m.querySelectorAll('[data-mks]').forEach(el => el.addEventListener('click', () => { const i = +el.dataset.mks; if (P.sk === i) P.sd = -P.sd; else { P.sk = i; P.sd = P.numCols.includes(i) ? -1 : 1; } mkRender(); }));
 }
 function mkCsv() { const P = MK_POP; if (!P) return; const q = v => { const t = String(v ?? ''); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
@@ -1585,10 +1586,10 @@ function mkCsv() { const P = MK_POP; if (!P) return; const q = v => { const t = 
   a.download = P.title.replace(/[^A-Za-z0-9]+/g, '_').replace(/_+$/, '') + '.csv'; a.click(); }
 document.addEventListener('click', e => {
   const c = e.target.closest('[data-mk]'); if (!c) return; const k = c.dataset.mk, K = MSL_KPI;
-  const hubRows = list => list.map(h => [mtCity(h.hub), h.hub, h.lines, h.ok, h.lines - h.ok, h.out, +h.pct.toFixed(1)]);
-  const hh = ['City', 'Hub', 'Parts with MSL', 'At MSL', 'Below MSL', 'At 0 stock', 'Fulfilment %'];
-  if (k === 'ful') mslKpiPopup('MSL fulfilled hubs', hh, hubRows(K.ful), [0], [2, 3, 4, 5, 6]);
-  else if (k === 'notful' || k === 'low') mslKpiPopup('MSL not fulfilled hubs (lowest first)', hh, hubRows(K.H.filter(h => h.ok < h.lines)), [0], [2, 3, 4, 5, 6]);
+  const hubRows = list => list.map(h => [mtCity(h.hub), h.hub, h.lines, h.ok, h.lines - h.ok, h.out, +h.pct.toFixed(1), h.hasVal ? Math.round(h.val) : '—']);
+  const hh = ['City', 'Hub', 'Parts with MSL', 'At MSL', 'Below MSL', 'At 0 stock', 'Fulfilment %', 'Stock value (₹)'];
+  if (k === 'ful') mslKpiPopup('MSL fulfilled hubs', hh, hubRows(K.ful), [0], [2, 3, 4, 5, 6, 7], [7]);
+  else if (k === 'notful' || k === 'low') mslKpiPopup('MSL not fulfilled hubs (lowest first)', hh, hubRows(K.H.filter(h => h.ok < h.lines)), [0], [2, 3, 4, 5, 6, 7], [7]);
   else if (k === 'out') mslKpiPopup('Stock-outs (fast-moving first)', ['City', 'Hub', 'Part', 'Part no.', 'Category', 'FMS', 'MSL', 'Stock'],
     K.outs.slice().sort((a, b) => (((fsnOf(b) || {}).fsn === 'Fast') - ((fsnOf(a) || {}).fsn === 'Fast')) || String(a.hub_name).localeCompare(b.hub_name))
       .map(r => [mtCity(r.hub_name), r.hub_name, r.part_name, r.part_number, mtCat(r), (fsnOf(r) || {}).fsn || 'Not in FMS list', +r.msl_qty || 0, +r.closing_stock || 0]),
@@ -2197,7 +2198,7 @@ function mergeRefurb(rows) {
     const stock = (rs == null && ns == null) ? null : (rs || 0) + (ns || 0);
     const msls = [num(r.msl_qty), num(base.msl_qty)].filter(v => v != null && v > 0);
     const msl = msls.length ? Math.max(...msls) : base.msl_qty;
-    const m = Object.assign({}, base, { closing_stock: stock, msl_qty: msl, _refurb_stock: rs, _new_stock: ns, _merged: true });
+    const m = Object.assign({}, base, { closing_stock: stock, msl_qty: msl, stock_value: (r.stock_value == null && base.stock_value == null) ? null : (+r.stock_value || 0) + (+base.stock_value || 0), _refurb_stock: rs, _new_stock: ns, _merged: true });
     if (msls.length && stock != null) m.status = stock > msl ? 'Excess' : stock === msl ? 'OK → match' : 'Short → order';
     // runway: combine the daily usage implied by each line (stock ÷ runway)
     const rate = x => { const st = num(x.closing_stock), rw = num(x.runway_days); return st > 0 && rw > 0 ? st / rw : 0; };
@@ -2242,7 +2243,7 @@ function applyGroups(rows) {
     const sum = f => { const v = list.map(f).map(num).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
     const stock = sum(x => x.closing_stock), msl = sum(x => x.msl_qty);
     const rep = list.slice().sort((a, b) => (num(b.msl_qty) || 0) - (num(a.msl_qty) || 0))[0];
-    const m = Object.assign({}, rep, { part_name: g, closing_stock: stock, msl_qty: msl, msl_fulfillment: null, _group: g, _members: list.map(x => ({ pn: x.part_number, name: x.part_name, stock: num(x.closing_stock), msl: num(x.msl_qty) })) });
+    const m = Object.assign({}, rep, { part_name: g, closing_stock: stock, msl_qty: msl, stock_value: sum(x => x.stock_value), msl_fulfillment: null, _group: g, _members: list.map(x => ({ pn: x.part_number, name: x.part_name, stock: num(x.closing_stock), msl: num(x.msl_qty) })) });
     if (stock == null) m.status = null;
     else if (msl == null) m.status = list.map(x => x.status).find(Boolean) || null;
     else m.status = stock > msl ? 'Excess' : stock === msl ? 'OK → match' : 'Short → order';
