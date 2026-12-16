@@ -85,7 +85,7 @@ table.fewcols .mc{display:none}
 <div class="kpis kpis2" id="kpis2"></div>
 
 <div class="grid2">
-  <div class="card"><div class="hd">Where the time goes <small>median minutes per stage, by hub; the bars add up each stage's median, which is not the same as the median time to close (that is longer because long waits hit different cards)</small></div><div class="bd"><div style="position:relative;height:290px"><canvas id="chStage"></canvas></div>
+  <div class="card"><div class="hd">Where the time goes <small>median minutes per stage, by hub; the bars add up each stage's median, which is not the same as the median time to close (that is longer because long waits hit different cards). Click a hub to see its job cards.</small></div><div class="bd"><div style="position:relative;height:290px"><canvas id="chStage"></canvas></div>
     <div class="legend"><span><i style="background:#64748b"></i>Waiting for assignment</span><span><i style="background:#2563eb"></i>Inspection</span><span><i style="background:#7c3aed"></i>HO approval</span><span><i style="background:#d97706"></i>Repair</span><span><i style="background:#16a34a"></i>FIQC</span></div></div></div>
   <div class="card"><div class="hd">Open right now <small id="opensub"></small></div><div class="bd"><div class="pipe" id="pipe"></div><div class="legend"><span><i style="background:#93c5fd"></i>Open under 24 h</span><span><i style="background:#f87171"></i>Open over 24 h</span></div></div></div>
 </div>
@@ -225,7 +225,7 @@ function charts(R,mj,ms){
   const hs=OV.hub_stages||[];
   const stages=[['assign','Waiting for assignment','#64748b'],['inspect','Inspection','#2563eb'],['ho','HO approval','#7c3aed'],['repair','Repair','#d97706'],['fiqc','FIQC','#16a34a']];
   CH.s=new Chart($('chStage'),{type:'bar',data:{labels:hs.map(h=>h.hub),datasets:stages.map(s=>({label:s[1],data:hs.map(h=>h[s[0]]||0),backgroundColor:s[2]}))},
-    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.dataset.label+': '+fmtMin(c.raw),footer:i=>'Median total: '+fmtMin(hs[i[0].dataIndex].med_total)+' · '+hs[i[0].dataIndex].jcs+' job cards'}}},scales:{x:{stacked:true,title:{display:true,text:'Minutes (sum of stage medians)'}},y:{stacked:true}}}});
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,interaction:{mode:'index',axis:'y',intersect:false},onHover:(e,els)=>{e.native.target.style.cursor=els.length?'pointer':'default'},onClick:(e,els)=>{if(els.length)hubRaw(hs[els[0].index].hub)},plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.dataset.label+': '+fmtMin(c.raw),footer:i=>'Median total: '+fmtMin(hs[i[0].dataIndex].med_total)+' · '+hs[i[0].dataIndex].jcs+' job cards'}}},scales:{x:{stacked:true,title:{display:true,text:'Minutes (sum of stage medians)'}},y:{stacked:true}}}});
   // quadrant
   const q=R.filter(r=>r.sbp!=null);const nq=R.length-q.length;
   const jit=n=>{let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%1000;return (h/1000-.5)};
@@ -312,6 +312,26 @@ async function drill(t,h){
       <td>${x.ho_rej?`<span class="pill y">${x.ho_rej}</span>`:'–'}</td><td>${x.fiqc_fails?`<span class="pill y">${x.fiqc_fails}</span>`:'–'}</td><td>${x.cost?'₹'+Math.round(x.cost).toLocaleString('en-IN'):'–'}</td>
       <td>${!x.is_rr?'<span class="sub">n/a</span>':!x.matured?'<span class="sub">too recent</span>':x.back7?'<span class="pill y">Yes</span>':'<span class="pill n">No</span>'}</td></tr>`).join('')+'</tbody></table>';
   }catch(e){$('mb').innerHTML='<div class="empty">Could not load: '+esc(e.message)+'</div>'}
+}
+let HUBRAW=null;
+async function hubRaw(hub){
+  $('modal').style.display='flex';$('mt').textContent=hub+' · job cards behind the bars · '+PER.s+' to '+PER.e;
+  $('mb').innerHTML='<div class="empty">Loading…</div>';
+  try{
+    const L=await rpc('get_hub_stage_jcs',{p_hub:hub,p_start:PER.s,p_end:PER.e,p_city:$('city').value||null,p_type:$('typ').value||null});
+    HUBRAW={hub,L};
+    if(!L.length){$('mb').innerHTML='<div class="empty">No job cards.</div>';return}
+    const m=a=>med(a.filter(v=>v!=null));
+    $('mb').innerHTML=`<div style="padding:8px 12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="sub">${L.length} job cards closed in the period · medians: assign ${fmtMin(m(L.map(x=>x.assign_min)))}, inspect ${fmtMin(m(L.map(x=>x.inspect_min)))}, HO ${fmtMin(m(L.map(x=>x.ho_min).filter(v=>v>0)))}, repair ${fmtMin(m(L.map(x=>x.repair_min)))}, FIQC ${fmtMin(m(L.map(x=>x.fiqc_min)))}</span><button onclick="hubRawCsv()"><i class="ti ti-download"></i> CSV</button></div>`
+    +'<table><thead><tr><th class="l">Job card</th><th class="l">Bike</th><th class="l">Technician</th><th class="l">Type</th><th>Created</th><th>Closed</th><th>Assign</th><th>Inspect</th><th>HO approval</th><th>Repair</th><th>FIQC</th><th>Total</th><th>HO sent back</th><th>FIQC fails</th></tr></thead><tbody>'
+    +L.map(x=>`<tr><td class="l">${esc(x.jc)}</td><td class="l"><b>${esc(x.reg)}</b></td><td class="l">${x.tech?esc(x.tech):'<span class="sub">–</span>'}</td><td class="l">${esc(x.typ)}</td><td>${esc(x.opened)}</td><td>${esc(x.closed)}</td><td>${fmtMin(x.assign_min)}</td><td>${fmtMin(x.inspect_min)}</td><td>${fmtMin(x.ho_min)}</td><td>${fmtMin(x.repair_min)}</td><td>${fmtMin(x.fiqc_min)}</td><td class="${x.tat_min>1440?'lo':''}">${fmtMin(x.tat_min)}</td><td>${x.ho_rej?`<span class="pill y">${x.ho_rej}</span>`:'–'}</td><td>${x.fiqc_fails?`<span class="pill y">${x.fiqc_fails}</span>`:'–'}</td></tr>`).join('')+'</tbody></table>';
+  }catch(e){$('mb').innerHTML='<div class="empty">Could not load: '+esc(e.message)+'</div>'}
+}
+function hubRawCsv(){
+  if(!HUBRAW)return;const q=v=>{const t=String(v==null?'':v);return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
+  const h=['Job card','Bike','Technician','Type','Created','Closed','Assign (min)','Inspect (min)','HO approval (min)','Repair (min)','FIQC (min)','Total (min)','HO sent back','FIQC fails'];
+  const rows=HUBRAW.L.map(x=>[x.jc,x.reg,x.tech,x.typ,x.opened,x.closed,x.assign_min,x.inspect_min,x.ho_min,x.repair_min,x.fiqc_min,x.tat_min,x.ho_rej,x.fiqc_fails]);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[h].concat(rows).map(r=>r.map(q).join(',')).join('\n')],{type:'text/csv'}));a.download=('hub_job_cards_'+HUBRAW.hub+'_'+PER.s+'_'+PER.e).replace(/[^A-Za-z0-9_-]+/g,'_')+'.csv';a.click();
 }
 function closeM(){$('modal').style.display='none'}
 function csv(){
