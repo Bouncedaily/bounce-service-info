@@ -2236,7 +2236,7 @@ function applyGroups(rows) {
     const g = grp[pgKey(r.part_number)];
     if (!g) { out.push(r); return; }
     const k = r.hub_name + '|' + g, list = buckets[k];
-    if (list.length < 2) { out.push(r); return; }          // only one part of the group in this hub: nothing to combine
+    if (list.length < 2) { out.push(Object.assign({}, r, { part_name: g, _group: g })); return; }   // only one part of the group in this hub: nothing to add up, but it still sits on the group's row
     if (done.has(k)) return;
     done.add(k);
     const sum = f => { const v = list.map(f).map(num).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
