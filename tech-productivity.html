@@ -191,7 +191,7 @@ function render(){
     K(mp==null?'–':(100-mp)+'%','Technicians below '+STD_HRS+' productive hrs',`<div class="kd ${mp!=null&&mp<50?'b':'n'}">${below} of ${nT} technicians</div>`);
   $('kpis2').innerHTML=
     K(sumD?(sumDms/sumD).toFixed(1):'–','DMS productive hrs per technician per day','<div class="kd n">labour hrs billed on job cards</div>')+
-    K(fmtMin(n.med_total),'Median time, created → closed',delta(n.med_total,p.med_total,true,'m',0))+
+    K(fmtMin(n.med_total),'Median time, created → closed (10 AM–10 PM only)',delta(n.med_total,p.med_total,true,'m',0))+
     K(fp(n.over24_pct),'Closed after more than 24 h',delta(n.over24_pct,p.over24_pct,true,' pts',1))+
     K(fp(n.sentback_pct),'Sent back by HO',delta(n.sentback_pct,p.sentback_pct,true,' pts',1))+
     K(n.fiqc_fails||0,'FIQC fails','<div class="kd n">in this period</div>')+
@@ -251,11 +251,11 @@ function pipe(ob,openN){
 const TCOLS=[
  {k:'tech',l:'Technician',left:1},{k:'hub',l:'Hub',left:1},
  {k:'jcs',l:'Job cards'},{k:'open_jcs',l:'Open cards now'},{k:'busy_hrs',l:'Productive hrs'},{k:'prod_hrs',l:'DMS productive hrs'},{k:'repair_m_hrs',l:'Repair hrs'},{k:'nonprod_hrs',l:'Non-productive hrs'},{k:'other_hrs',l:'Card in hand, not worked hrs'},{k:'idle_hrs',l:'Idle hrs (no job card)'},{k:'jpd',l:'Per active day'},{k:'active_days',l:'Active days'},
- {k:'avg_tat_min',l:'Avg time'},{k:'med_tat_min',l:'Median time'},
+ {k:'avg_tat_min',l:'Avg time (10-10)'},{k:'med_tat_min',l:'Median time (10-10)'},
  {k:'med_repair',l:'Repair (median)'},{k:'med_assign',l:'Assign wait'},
  {k:'sbp',l:'Sent back by HO'},{k:'fqf',l:'FIQC fails'},{k:'cbp',l:'Comeback % (7d)'}
 ];
-const HCOLS=[{k:'hub',l:'Hub',left:1},{k:'city',l:'City',left:1},{k:'techs',l:'Technicians'},{k:'jcs',l:'Job cards'},{k:'per_tech_day',l:'Per tech per day'},{k:'med_total',l:'Median time'},{k:'assign',l:'Assign'},{k:'inspect',l:'Inspect'},{k:'ho',l:'HO'},{k:'repair',l:'Repair'},{k:'fiqc',l:'FIQC'},{k:'over24_pct',l:'Over 24 h %'},{k:'sentback_pct',l:'Sent back %'}];
+const HCOLS=[{k:'hub',l:'Hub',left:1},{k:'city',l:'City',left:1},{k:'techs',l:'Technicians'},{k:'jcs',l:'Job cards'},{k:'per_tech_day',l:'Per tech per day'},{k:'med_total',l:'Median time (10-10)'},{k:'assign',l:'Assign'},{k:'inspect',l:'Inspect'},{k:'ho',l:'HO'},{k:'repair',l:'Repair'},{k:'fiqc',l:'FIQC'},{k:'over24_pct',l:'Over 24 h %'},{k:'sentback_pct',l:'Sent back %'}];
 const SCOLS=[{k:'jc',l:'Job card',left:1},{k:'reg',l:'Bike',left:1},{k:'hub',l:'Hub',left:1},{k:'tech',l:'Technician',left:1},{k:'typ',l:'Type',left:1},{k:'stage',l:'Stage',left:1},{k:'opened',l:'Created'},{k:'age_min',l:'Open for'}];
 function tab(t,keep){
   TAB=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
@@ -308,7 +308,7 @@ async function drill(t,h){
     if(!L.length){$('mb').innerHTML='<div class="empty">No job cards.</div>';return}
     $('mb').innerHTML='<table><thead><tr><th class="l">Bike</th><th class="l">Type</th><th>Created</th><th>Closed</th><th>Total</th><th>Assign</th><th>Inspect</th><th>Repair</th><th title="Labour time billed on the job card, from the job card details">Labour hrs</th><th>FIQC</th><th>HO sent back</th><th>FIQC fails</th><th title="Total cost on the job card (warranty + wear and tear + non-warranty), from the lifecycle feed">Cost</th><th>Comeback ≤7d</th></tr></thead><tbody>'+L.map(x=>`<tr>
       <td class="l"><b>${esc(x.reg)}</b></td><td class="l">${esc(x.typ)}</td><td>${esc(x.opened)}</td><td>${esc(x.closed)}</td>
-      <td class="${x.tat_min>1440?'lo':''}">${fmtMin(x.tat_min)}</td><td>${fmtMin(x.assign_min)}</td><td>${fmtMin(x.inspect_min)}</td><td>${fmtMin(x.repair_min)}</td><td>${x.labour_hrs==null?'–':(+x.labour_hrs).toFixed(2)}</td><td>${fmtMin(x.fiqc_min)}</td>
+      <td class="${x.tat_min>720?'lo':''}">${fmtMin(x.tat_min)}</td><td>${fmtMin(x.assign_min)}</td><td>${fmtMin(x.inspect_min)}</td><td>${fmtMin(x.repair_min)}</td><td>${x.labour_hrs==null?'–':(+x.labour_hrs).toFixed(2)}</td><td>${fmtMin(x.fiqc_min)}</td>
       <td>${x.ho_rej?`<span class="pill y">${x.ho_rej}</span>`:'–'}</td><td>${x.fiqc_fails?`<span class="pill y">${x.fiqc_fails}</span>`:'–'}</td><td>${x.cost?'₹'+Math.round(x.cost).toLocaleString('en-IN'):'–'}</td>
       <td>${!x.is_rr?'<span class="sub">n/a</span>':!x.matured?'<span class="sub">too recent</span>':x.back7?'<span class="pill y">Yes</span>':'<span class="pill n">No</span>'}</td></tr>`).join('')+'</tbody></table>';
   }catch(e){$('mb').innerHTML='<div class="empty">Could not load: '+esc(e.message)+'</div>'}
@@ -324,7 +324,7 @@ async function hubRaw(hub){
     const m=a=>med(a.filter(v=>v!=null));
     $('mb').innerHTML=`<div style="padding:8px 12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span class="sub">${L.length} job cards closed in the period · medians: assign ${fmtMin(m(L.map(x=>x.assign_min)))}, inspect ${fmtMin(m(L.map(x=>x.inspect_min)))}, HO ${fmtMin(m(L.map(x=>x.ho_min).filter(v=>v>0)))}, repair ${fmtMin(m(L.map(x=>x.repair_min)))}, FIQC ${fmtMin(m(L.map(x=>x.fiqc_min)))}</span><button onclick="hubRawCsv()"><i class="ti ti-download"></i> CSV</button></div>`
     +'<table><thead><tr><th class="l">Job card</th><th class="l">Bike</th><th class="l">Technician</th><th class="l">Type</th><th>Created</th><th>Closed</th><th>Assign</th><th>Inspect</th><th>HO approval</th><th>Repair</th><th>FIQC</th><th>Total</th><th>HO sent back</th><th>FIQC fails</th></tr></thead><tbody>'
-    +L.map(x=>`<tr><td class="l">${esc(x.jc)}</td><td class="l"><b>${esc(x.reg)}</b></td><td class="l">${x.tech?esc(x.tech):'<span class="sub">–</span>'}</td><td class="l">${esc(x.typ)}</td><td>${esc(x.opened)}</td><td>${esc(x.closed)}</td><td>${fmtMin(x.assign_min)}</td><td>${fmtMin(x.inspect_min)}</td><td>${fmtMin(x.ho_min)}</td><td>${fmtMin(x.repair_min)}</td><td>${fmtMin(x.fiqc_min)}</td><td class="${x.tat_min>1440?'lo':''}">${fmtMin(x.tat_min)}</td><td>${x.ho_rej?`<span class="pill y">${x.ho_rej}</span>`:'–'}</td><td>${x.fiqc_fails?`<span class="pill y">${x.fiqc_fails}</span>`:'–'}</td></tr>`).join('')+'</tbody></table>';
+    +L.map(x=>`<tr><td class="l">${esc(x.jc)}</td><td class="l"><b>${esc(x.reg)}</b></td><td class="l">${x.tech?esc(x.tech):'<span class="sub">–</span>'}</td><td class="l">${esc(x.typ)}</td><td>${esc(x.opened)}</td><td>${esc(x.closed)}</td><td>${fmtMin(x.assign_min)}</td><td>${fmtMin(x.inspect_min)}</td><td>${fmtMin(x.ho_min)}</td><td>${fmtMin(x.repair_min)}</td><td>${fmtMin(x.fiqc_min)}</td><td class="${x.tat_min>720?'lo':''}">${fmtMin(x.tat_min)}</td><td>${x.ho_rej?`<span class="pill y">${x.ho_rej}</span>`:'–'}</td><td>${x.fiqc_fails?`<span class="pill y">${x.fiqc_fails}</span>`:'–'}</td></tr>`).join('')+'</tbody></table>';
   }catch(e){$('mb').innerHTML='<div class="empty">Could not load: '+esc(e.message)+'</div>'}
 }
 function hubRawCsv(){
