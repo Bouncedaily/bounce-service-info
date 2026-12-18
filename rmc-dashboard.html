@@ -1180,11 +1180,14 @@ function cityCompareHtml(model){
   h+=dline('Job cards open 30+ days (billed this month)',dv('lc30'),function(v){ return v==null||!isFinite(v)?'\u2013':Math.round(v).toLocaleString('en-IN'); },1);
   h+=dline('Job cards billed this month that were opened this month',dv('smo'),FP,-1);
   // 18 Dec 2026: service TAT buckets (job card opened -> billed): share of the month's job cards, count in grey
-  [['t1','0 to 7 days'],['t2','7 to 15 days'],['t3','15 to 30 days'],['t4','Above 30 days']].forEach(function(b,bi){ var k='drv:TAT '+b[1]; if(!ccOn('drv:Avg service TAT (hours, job card opened \u2192 billed)')||!ccOn(k)||foldOn('Avg service TAT (hours, job card opened \u2192 billed)')) return;
-    h+='<tr><td style="padding-left:18px;color:#475569">'+ccBtn(k)+'Service TAT \u00b7 '+b[1]+' (opened \u2192 billed)</td>';
+  var tatJc=function(parentCc,foldKey){ var out='';
+  [['t1','0 to 7 days'],['t2','7 to 15 days'],['t3','15 to 30 days'],['t4','Above 30 days']].forEach(function(b,bi){ var k='drv:TAT '+b[1]; if(!ccOn(parentCc)||!ccOn(k)||foldOn(foldKey)) return;
+    out+='<tr><td style="padding-left:18px;color:#475569">'+ccBtn(k)+'Service TAT \u00b7 '+b[1]+' (opened \u2192 billed)</td>';
     cities.forEach(function(c){ cols.forEach(function(m,i){ var e=model[c][m]?extrasFor(c,m):null, tn=e?(e.t1+e.t2+e.t3+e.t4):0, v=e?e[b[0]]:null, sh=(tn&&v!=null)?v/tn:null;
-      h+='<td'+(sh!=null?' title="'+F0(v)+' of '+F0(tn)+' job cards billed'+'"':'')+' style="'+bd(i)+'color:#475569">'+(sh!=null?FP(sh)+' <span style="font-size:11px;color:#94a3b8">'+F0(v)+'</span>':'\u2013')+'</td>'; }); });
-    h+='</tr>'; });
+      out+='<td'+(sh!=null?' title="'+F0(v)+' of '+F0(tn)+' job cards billed'+'"':'')+' style="'+bd(i)+'color:#475569">'+(sh!=null?FP(sh)+' <span style="font-size:11px;color:#94a3b8">'+F0(v)+'</span>':'\u2013')+'</td>'; }); });
+    out+='</tr>'; });
+  return out; };
+  h+=tatJc('drv:Avg service TAT (hours, job card opened \u2192 billed)','Avg service TAT (hours, job card opened \u2192 billed)');
   // job-card mix by submission type
   var STs=(state.stTypes||['Recovery','Rider Submission','RR & BE','Manual JC']);
   h+=sec('Job-card mix by submission type <span style="font-weight:400;font-size:12px;color:#64748b">and bike model \u2014 every row follows the Show filter (\u20b9 / bike, \u20b9 / km, \u20b9 total, % share, add % beside value); hover a cell for the job cards and parts \u20b9 per job card. Rows add up to the Parts total: the job-card data decides each type\u2019s share, applied to the cost-file total</span>');
@@ -1242,7 +1245,10 @@ function cityCompareHtml(model){
   h+=dline('Bikes serviced',dv('bikes'),F0,0,'grey');
   h+=dline('Inflow, all types',dv('infl'),F0,0,'grey');
   h+=inflSplit();
-  h+=dline('Job cards',dv('jcs'),F0,0,'grey');
+  if(ccOn('drv:Job cards')) h+=line(ccBtn('drv:Job cards')+foldBtn('Job cards \u00b7 service TAT')+'Job cards',dv('jcs'),F0,0,'grey');
+  if(ccOn('drv:Job cards')&&!foldOn('Job cards \u00b7 service TAT')){   // 18 Dec 2026: service TAT under Job cards too
+    if(ccOn('drv:TAT avg (job cards)')) h+=line(ccBtn('drv:TAT avg (job cards)')+'Avg service TAT (hours, opened \u2192 billed)',dv('tat'),F1,1,'sub');
+    h+=tatJc('drv:Job cards','Job cards \u00b7 service TAT'); }
   h+=dline('Job cards with parts',dv('jpc'),F0,0,'grey');
   h+=dline('Labour-only job cards',dv('lbo'),F0,0,'grey');
   // P category (rider-payable) breakup, in the selected unit
