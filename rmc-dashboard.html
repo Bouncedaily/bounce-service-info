@@ -1145,7 +1145,7 @@ function cityCompareHtml(model){
   var catSplit=function(parent,tag,key,fmt){ if(!ccOn('drv:'+parent)||foldOn(parent)) return ''; var out='';
     [['A','A: Wear & Tear'],['P','P: Rider-payable'],['C','C: Cost to company']].forEach(function(x){ var k='drv:'+tag+' \u00b7 '+x[0]; if(!ccOn(k)) return; out+=line(ccBtn(k)+x[1],dv(key+x[0]),fmt,1,'sub'); }); return out; };
   h+=sec('Cost drivers');
-  var dline=function(label){ var k='drv:'+label; if(!ccOn(k)) return ''; var args=Array.prototype.slice.call(arguments); args[0]=ccBtn(k)+(FOLD_PARENTS.indexOf(label)>=0?foldBtn(label):'')+label; return line.apply(null,args); };
+  var dline=function(label){ var k='drv:'+label; if(!ccOn(k)) return ''; var args=Array.prototype.slice.call(arguments); args[0]=ccBtn(k)+((FOLD_PARENTS.indexOf(label)>=0&&label.indexOf('Avg service TAT')!==0)?foldBtn(label):'')+label; return line.apply(null,args); };
   // 24 Nov 2026: inflow split by submission type under "Inflow, all types" (count and its share of that city's inflow)
   var inflSplit=function(){ if(!ccOn('drv:Inflow, all types')||foldOn('Inflow, all types')) return ''; var out='';
     inflowTypes().forEach(function(t){ var k='drv:Inflow \u00b7 '+t; if(!ccOn(k)) return;
@@ -1188,7 +1188,6 @@ function cityCompareHtml(model){
       out+='<td'+(sh!=null?' title="'+F0(v)+' of '+F0(tn)+' job cards billed'+'"':'')+' style="'+bd(i)+'color:#475569">'+(sh!=null?FP(sh)+' <span style="font-size:11px;color:#94a3b8">'+F0(v)+'</span>':'\u2013')+'</td>'; }); });
     out+='</tr>'; });
   return out; };
-  h+=tatJc('drv:Avg service TAT (hours, job card opened \u2192 billed)','Avg service TAT (hours, job card opened \u2192 billed)');
   // job-card mix by submission type
   var STs=(state.stTypes||['Recovery','Rider Submission','RR & BE','Manual JC']);
   h+=sec('Job-card mix by submission type <span style="font-weight:400;font-size:12px;color:#64748b">and bike model \u2014 every row follows the Show filter (\u20b9 / bike, \u20b9 / km, \u20b9 total, % share, add % beside value); hover a cell for the job cards and parts \u20b9 per job card. Rows add up to the Parts total: the job-card data decides each type\u2019s share, applied to the cost-file total</span>');
