@@ -744,6 +744,10 @@ function stacked(city, months, model){
 var CC_LABELS={labour:'Labour',P:'P: Rider-payable',A:'A: Wear & Tear',other:'Other maintenance',C:'C: Cost to company',W:'W: Warranty',F:'F: Free of cost',dmg:'Revenue damage fee',rec:'Revenue recovery'};
 function ccNetLabel(){ var d=ccOn('dmg'), r=ccOn('rec'); return d&&r?'less damage fee + recovery':(r?'less recovery':(d?'less damage fee':'nothing deducted')); }
 function ccOn(k){ return !ccHidden()[k]; }
+// 18 Dec 2026: collapse the rows that sit under a parent row (A/P/C splits, inflow by type, TAT buckets); remembered in this browser
+var FOLD_PARENTS=['Inflow, all types','Parts per job card (excl. items under \u20b910)','Avg cost per part (\u20b9, A+P+C)','Parts cost per job card (\u20b9)','Avg service TAT (hours, job card opened \u2192 billed)'];
+function foldOn(k){ try{ return !!JSON.parse(localStorage.getItem('rmc_fold')||'{}')[k]; }catch(e){ return false; } }
+function foldBtn(k){ var o=foldOn(k); return '<span data-a="fold" data-v="'+esc(k)+'" title="'+(o?'Show':'Collapse')+' the rows under this one" style="display:inline-block;width:18px;height:18px;line-height:16px;text-align:center;border:1px solid #cbd5e1;border-radius:4px;margin-right:6px;cursor:pointer;color:#475569;font-size:10px">'+(o?'\u25b8':'\u25be')+'</span>'; }
 function ccBtn(k){ return '<span data-a="cchide" data-v="'+k+'" title="Hide this line and leave it out of the totals" style="display:inline-block;width:18px;height:18px;line-height:16px;text-align:center;border:1px solid #cbd5e1;border-radius:4px;margin-right:6px;cursor:pointer;color:#475569;font-weight:700">\u2212</span>'; }
 function ccGrossLabel(){ var nm={labour:'Labour',A:'A',P:'P',C:'C',W:'W',F:'F',other:'Other'}, on=['labour','A','P','C','W','F','other'].filter(ccOn).map(function(k){return nm[k];}); return 'Gross cost ('+(on.length?on.join(' + '):'nothing selected')+')'; }
 function ccHiddenBar(){ var hd=ccHidden(), ks=Object.keys(CC_LABELS).filter(function(k){ return hd[k]; }).concat(Object.keys(hd).filter(function(k){ return hd[k] && k.indexOf('drv:')===0; })); if(!ks.length) return '';
@@ -1137,12 +1141,12 @@ function cityCompareHtml(model){
   var DV={}; cities.forEach(function(c){ cols.forEach(function(m){ DV[c+'|'+m]=model[c][m]?driverVals(c,m,model[c][m]):null; }); });
   var dv=function(k){ return function(c,m){ var v=DV[c+'|'+m]; return v?v[k]:null; }; };
   // 25 Nov 2026: Parts per job card and Avg cost per part split into A, P and C right under their rows
-  var catSplit=function(parent,tag,key,fmt){ if(!ccOn('drv:'+parent)) return ''; var out='';
+  var catSplit=function(parent,tag,key,fmt){ if(!ccOn('drv:'+parent)||foldOn(parent)) return ''; var out='';
     [['A','A: Wear & Tear'],['P','P: Rider-payable'],['C','C: Cost to company']].forEach(function(x){ var k='drv:'+tag+' \u00b7 '+x[0]; if(!ccOn(k)) return; out+=line(ccBtn(k)+x[1],dv(key+x[0]),fmt,1,'sub'); }); return out; };
   h+=sec('Cost drivers');
-  var dline=function(label){ var k='drv:'+label; if(!ccOn(k)) return ''; var args=Array.prototype.slice.call(arguments); args[0]=ccBtn(k)+label; return line.apply(null,args); };
+  var dline=function(label){ var k='drv:'+label; if(!ccOn(k)) return ''; var args=Array.prototype.slice.call(arguments); args[0]=ccBtn(k)+(FOLD_PARENTS.indexOf(label)>=0?foldBtn(label):'')+label; return line.apply(null,args); };
   // 24 Nov 2026: inflow split by submission type under "Inflow, all types" (count and its share of that city's inflow)
-  var inflSplit=function(){ if(!ccOn('drv:Inflow, all types')) return ''; var out='';
+  var inflSplit=function(){ if(!ccOn('drv:Inflow, all types')||foldOn('Inflow, all types')) return ''; var out='';
     inflowTypes().forEach(function(t){ var k='drv:Inflow \u00b7 '+t; if(!ccOn(k)) return;
       out+='<tr><td style="padding-left:18px;color:#475569">'+ccBtn(k)+'Inflow \u00b7 '+esc(t)+'</td>';
       cities.forEach(function(c){ cols.forEach(function(m,i){ var v=model[c][m]?inflowOfType(c,m,t):null, tot=model[c][m]?inflowOf(c,m):null, sh=(ok(v)&&tot)?Math.round(100*v/tot):null;
@@ -1176,7 +1180,7 @@ function cityCompareHtml(model){
   h+=dline('Job cards open 30+ days (billed this month)',dv('lc30'),function(v){ return v==null||!isFinite(v)?'\u2013':Math.round(v).toLocaleString('en-IN'); },1);
   h+=dline('Job cards billed this month that were opened this month',dv('smo'),FP,-1);
   // 18 Dec 2026: service TAT buckets (job card opened -> billed): share of the month's job cards, count in grey
-  [['t1','0 to 7 days'],['t2','7 to 15 days'],['t3','15 to 30 days'],['t4','Above 30 days']].forEach(function(b,bi){ var k='drv:TAT '+b[1]; if(!ccOn('drv:Avg service TAT (hours, job card opened \u2192 billed)')||!ccOn(k)) return;
+  [['t1','0 to 7 days'],['t2','7 to 15 days'],['t3','15 to 30 days'],['t4','Above 30 days']].forEach(function(b,bi){ var k='drv:TAT '+b[1]; if(!ccOn('drv:Avg service TAT (hours, job card opened \u2192 billed)')||!ccOn(k)||foldOn('Avg service TAT (hours, job card opened \u2192 billed)')) return;
     h+='<tr><td style="padding-left:18px;color:#475569">'+ccBtn(k)+'Service TAT \u00b7 '+b[1]+' (opened \u2192 billed)</td>';
     cities.forEach(function(c){ cols.forEach(function(m,i){ var e=model[c][m]?extrasFor(c,m):null, tn=e?(e.t1+e.t2+e.t3+e.t4):0, v=e?e[b[0]]:null, sh=(tn&&v!=null)?v/tn:null;
       h+='<td'+(sh!=null?' title="'+F0(v)+' of '+F0(tn)+' job cards billed'+'"':'')+' style="'+bd(i)+'color:#475569">'+(sh!=null?FP(sh)+' <span style="font-size:11px;color:#94a3b8">'+F0(v)+'</span>':'\u2013')+'</td>'; }); });
@@ -1388,10 +1392,10 @@ function viewWeekly(){
       var dm=ccOn('dmg')?(o.dmg||0):0, rc=ccOn('rec')?(o.rec||0):0, net=g.v-dm-rc, star=((ccOn('dmg')&&o.dmg==null)||(ccOn('rec')&&o.rec==null))?'*':'';
       return dispCell(mv(o,net), g.v?net/g.v:null, 'font-weight:700;'+(nb[i]||'')).replace('</td>',(o.fb?'\u2020':'')+star+(i===lf?badge(nv,1):'')+'</td>'); }).join('')+'</tr>';
     rows+='<tr><td style="color:#6b7280">Parts total (A+P+C)</td>'+os.map(function(o,i){ if(!o) return '<td>\u2013</td>'; var t=o.a+o.p+o.c; return ddTd(dispCell(mv(o,t), G[i].v?t/G[i].v:null, 'color:#6b7280'),'ALL',city,weeks[i]); }).join('')+'</tr>';
-    var drvSub=function(label,num,fm,dir){ var vals=os.map(function(o,i){ return (o&&full(i))?num(o):null; }), bg=shade(vals,dir||0);   // 25 Nov 2026: indented row under its parent
+    var lastP='', drvSub=function(label,num,fm,dir){ if(foldOn(lastP)) return ''; var vals=os.map(function(o,i){ return (o&&full(i))?num(o):null; }), bg=shade(vals,dir||0);   // 25 Nov 2026: indented row under its parent
       return '<tr><td style="padding-left:18px;color:#475569">'+label+'</td>'+os.map(function(o,i){ if(!o) return '<td>\u2013</td>'; return '<td'+(bg[i]?' style="'+bg[i]+'"':'')+'>'+fm(num(o))+(i===lf?badge(vals,dir||0):'')+'</td>'; }).join('')+'</tr>'; };
-    var drv=function(label,num,fm,dir){ var vals=os.map(function(o,i){ return (o&&full(i))?num(o):null; }), bg=shade(vals,dir||0);
-      return '<tr><td>'+label+'</td>'+os.map(function(o,i){ if(!o) return '<td>\u2013</td>'; return '<td'+(bg[i]?' style="'+bg[i]+'"':'')+'>'+fm(num(o))+(i===lf?badge(vals,dir||0):'')+'</td>'; }).join('')+'</tr>'; };
+    var drv=function(label,num,fm,dir){ lastP=label; var vals=os.map(function(o,i){ return (o&&full(i))?num(o):null; }), bg=shade(vals,dir||0);
+      return '<tr><td>'+(FOLD_PARENTS.indexOf(label)>=0?foldBtn(label):'')+label+'</td>'+os.map(function(o,i){ if(!o) return '<td>\u2013</td>'; return '<td'+(bg[i]?' style="'+bg[i]+'"':'')+'>'+fm(num(o))+(i===lf?badge(vals,dir||0):'')+'</td>'; }).join('')+'</tr>'; };
     rows+='<tr><td colspan="'+(weeks.length+1)+'" style="padding:10px 8px 4px;font-weight:700;color:#0f172a;border-top:2px solid #cbd5e1">Cost drivers</td></tr>';
     rows+=drv('Bikes deployed (avg fleet)',function(o){ return o.fleet||null; },F0,0);
     rows+=drv('Bikes serviced (different bikes in the week)',function(o){ return o.bikes; },F0,0);
@@ -1588,9 +1592,9 @@ function driversHtml(city, ms, model){
     if(ix>=0) [['C','C: Cost to company'],['P','P: Rider-payable'],['A','A: Wear & Tear']].forEach(function(x){ rows.splice(ix+1,0,[x[1],g[0]+x[0],g[3],'psub',g[1],g[2]+' \u00b7 '+x[0]]); }); });
   var h='<div class="card" style="margin-top:12px"><h3>'+cityName(city)+(city==='ALL'?' combined':'')+' \u00b7 cost drivers</h3><div class="tw"><table><tr><th>Driver</th>'+ms.map(function(m){return '<th>'+lbl(m)+'</th>';}).join('')+(full.length>1?'<th>Avg '+C.monthLabel(ms[full[0]])+'\u2013'+C.monthLabel(ms[full[full.length-1]])+'</th>':'')+'</tr>';
   var mark=function(r,v){ if(r[3]==='tsub'){ var nn=v[r[1]+'n']; return nn!=null?' <span style="font-size:11px;color:#94a3b8">'+Math.round(nn).toLocaleString('en-IN')+'</span>':''; } if(r[3]==='isub'){ var tt=v.infl, xx=v[r[1]]; return (tt&&xx!=null)?' <span style="font-size:11px;color:#94a3b8">'+Math.round(100*xx/tt)+'%</span>':''; } if(r[3]==='rr') return v.rrFb?'\u2020':(v.rrMiss?'*':''); if(r[3]==='sc') return v.scFb?'\u2020':(v.scMiss?'*':''); if(r[3]==='ic') return v.icMiss?'*':''; if(r[3]==='rv') return v.rvMiss?'*':''; if(r[3]==='net') return v.rrFb?'\u2020':((v.rvMiss||v.rrMiss)?'*':''); if(r[3]==='net1') return v.rrFb?'\u2020':(v.rrMiss?'*':''); return ''; };
-  rows.forEach(function(r){ if(!ccOn('drv:'+(r[5]||r[0]))) return; if(r[3]==='isub'&&!ccOn('drv:Inflow, all types')) return; if((r[3]==='psub'||r[3]==='tsub')&&!ccOn('drv:'+r[4])) return; var isub=r[3]==='isub'||r[3]==='psub'||r[3]==='tsub'; var sep=r[1]==='bikes'||r[1]==='sr', net=r[1]==='netb'||r[1]==='net1b', grey=r[1]==='bikes'||r[1]==='infl'||r[1]==='jcs'||r[1]==='jpc'||r[1]==='lbo', less=String(r[0]).indexOf('Less:')===0;
+  rows.forEach(function(r){ if(!ccOn('drv:'+(r[5]||r[0]))) return; if(r[3]==='isub'&&foldOn('Inflow, all types')) return; if((r[3]==='psub'||r[3]==='tsub')&&foldOn(r[4])) return; if(r[3]==='isub'&&!ccOn('drv:Inflow, all types')) return; if((r[3]==='psub'||r[3]==='tsub')&&!ccOn('drv:'+r[4])) return; var isub=r[3]==='isub'||r[3]==='psub'||r[3]==='tsub'; var sep=r[1]==='bikes'||r[1]==='sr', net=r[1]==='netb'||r[1]==='net1b', grey=r[1]==='bikes'||r[1]==='infl'||r[1]==='jcs'||r[1]==='jpc'||r[1]==='lbo', less=String(r[0]).indexOf('Less:')===0;
     var memo=r[3]==='ic'||r[3]==='sc';
-    h+='<tr'+(sep?' style="border-top:2px solid #e5e7eb"':'')+(net?' class="tot"':'')+(memo?' style="color:#64748b;font-style:italic"':'')+'><td'+(grey||less||memo||isub?' style="color:'+(memo?'#94a3b8':(isub?'#475569':'#6b7280'))+((less||memo||isub)?';padding-left:18px':'')+'"':'')+'>'+ccBtn('drv:'+(r[5]||r[0]))+r[0]+'</td>'+V.map(function(v){return '<td>'+r[2](v[r[1]])+mark(r,v)+'</td>';}).join('')+(full.length>1?'<td style="font-weight:600;background:#fef2f2">'+r[2](avg(r[1]))+'</td>':'')+'</tr>'; });
+    h+='<tr'+(sep?' style="border-top:2px solid #e5e7eb"':'')+(net?' class="tot"':'')+(memo?' style="color:#64748b;font-style:italic"':'')+'><td'+(grey||less||memo||isub?' style="color:'+(memo?'#94a3b8':(isub?'#475569':'#6b7280'))+((less||memo||isub)?';padding-left:18px':'')+'"':'')+'>'+ccBtn('drv:'+(r[5]||r[0]))+(FOLD_PARENTS.indexOf(r[0])>=0?foldBtn(r[0]):'')+r[0]+'</td>'+V.map(function(v){return '<td>'+r[2](v[r[1]])+mark(r,v)+'</td>';}).join('')+(full.length>1?'<td style="font-weight:600;background:#fef2f2">'+r[2](avg(r[1]))+'</td>':'')+'</tr>'; });
   h+='</table></div><p class="sub">Net service cost = Total \u2212 revenue damage fee \u2212 revenue recovery (recovery data from May 2026). Insurance claims and scrap sales are shown for reference only: Other maintenance already has them deducted (Other = porter + insurance & IOT + warranty provision \u2212 scrap \u2212 insurance claims, as in the report), so they are not deducted again. Inputs are under Rules & settings (up to Sep, the old AD recovery figure is in revenue damage fee). \u2020 = input blank, so the portal figure is used (damage fee: damage fees collected; scrap: Cost Savings dashboard scrap sale revenue, shared by city). * = not entered for some city, counted as 0.</p>';
   var bad=ms.filter(function(m,i){ return !V[i].ok; });
   if(state.F.dyear) h+='<p class="sub">Deployed year '+esc(state.F.dyear)+': labour, other, revenue and insurance are split by share of job cards, scrap by share of parts cost. Job cards and bikes serviced are estimated with the year\u2019s share of job cards, part counts and refurb saving with its share of parts cost, so read the job-card drivers as estimates. Job-card mix and the 7-day comeback are exact for the year.</p>';
@@ -2366,6 +2370,7 @@ root.addEventListener('click',function(e){
   else if(a==='wkpcsv'){ wkpCSV(); return; }
   else if(a==='psub'){ if(!v) state.psub=[]; else toggle(state.psub, v); }
   else if(a==='tatfold'){ var tf={}; try{ tf=JSON.parse(localStorage.getItem('rmc_tat_fold')||'{}'); }catch(e2){} tf[v]=!tf[v]; try{ localStorage.setItem('rmc_tat_fold', JSON.stringify(tf)); }catch(e2){} }
+  else if(a==='fold'){ var fo={}; try{ fo=JSON.parse(localStorage.getItem('rmc_fold')||'{}'); }catch(e2){} fo[v]=!fo[v]; try{ localStorage.setItem('rmc_fold', JSON.stringify(fo)); }catch(e2){} }
   else if(a==='cchide'){ var hd=ccHidden(); hd[v]=!hd[v]; try{ localStorage.setItem('rmc_cc_hide', JSON.stringify(hd)); }catch(e2){} }
   else if(a==='disp') state.disp=v;
   else if(a==='pb') state.parts.bucket=v;
