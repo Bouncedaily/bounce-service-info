@@ -193,9 +193,10 @@ var SVCCore = (function(){
   function titleCase(s){ return String(s).toLowerCase().replace(/(^|[\s\-\/(])([a-z])/g,function(a,b,c){return b+c.toUpperCase();}); }
   function newStore(){ return {rows:[], names:{}, jc:{}, files:[]}; }
 
-  var LOC_CITY={BANASWADI:'BLR',BELLANDUR:'BLR',BILEKAHALLI:'BLR',ECITY:'BLR',HEBBALA:'BLR',HOODI:'BLR',INDRANAGAR:'BLR','RR NAGAR':'BLR','HSR LAYOUT':'BLR',RSA:'BLR',YESHWANTHPUR:'BLR',FATHENAGAR:'HYD',MIYAPUR:'HYD',GURUGRAM:'NCR',INDIRAPURAM:'NCR',OKHLA:'NCR',ROHINI:'NCR',SAKINAKA:'MUM'};   // 17 Nov 2026: city follows the location, not the City column
+  var LOC_CITY={BANASWADI:'BLR',BELLANDUR:'BLR',BILEKAHALLI:'BLR',ECITY:'BLR',HEBBALA:'BLR',HOODI:'BLR',INDRANAGAR:'BLR','RR NAGAR':'BLR','HSR LAYOUT':'BLR',RSA:'BLR',YESHWANTHPUR:'BLR',FATHENAGAR:'HYD',MIYAPUR:'HYD',MADHAPUR:'HYD',GURUGRAM:'NCR',INDIRAPURAM:'NCR',OKHLA:'NCR',ROHINI:'NCR',SAKINAKA:'MUM'};   // 17 Nov 2026: city follows the location, not the City column
   function ingest(rows, header, store, fileName){
-    var ix = detectCols(header), need=['city','desc','cat','amt','issue'], miss=need.filter(function(k){return ix[k]==null;});
+    var ix = detectCols(header), need=['desc','cat','amt','issue'], miss=need.filter(function(k){return ix[k]==null;});
+    if (ix.city==null && ix.loc==null) miss.unshift('city (or Location)');   // 18 Dec 2026: the DMS export has Location but no City column
     if (miss.length) throw new Error('Could not find column(s): '+miss.join(', ')+'. Is this the JC line-level export?');
     if (ix.month==null && ix.date==null) throw new Error('Could not find a date or month column.');
     var agg={}, names={}, jcs={}, jcAll={}, bikes={}, covered={}, skipped=0, used=0;
@@ -211,7 +212,7 @@ var SVCCore = (function(){
       var issue=String(r[ix.issue]==null?'':r[ix.issue]).trim().toUpperCase()||'NA';
       var amt=+r[ix.amt]||0, qty= ix.qty!=null ? (+r[ix.qty]||0) : 0;
       var hub= ix.hub!=null ? String(r[ix.hub]==null?'':r[ix.hub]).trim() : '';
-      if(!hub && ix.loc!=null){ var lc=String(r[ix.loc]==null?'':r[ix.loc]).replace(/^WICKEDRIDE\s+WR_/i,'').trim(); hub=({ECITY:'Electronic City',FATHENAGAR:'Fathe nagar',HEBBALA:'Hebbal',INDRANAGAR:'Indiranagar',MIYAPUR:'Miyapur',RSA:'RSA Team',SAKINAKA:'Sakinaka'})[lc.toUpperCase()]||lc; }
+      if(!hub && ix.loc!=null){ var lc=String(r[ix.loc]==null?'':r[ix.loc]).replace(/^WICKEDRIDE\s+WR_/i,'').trim(); hub=({ECITY:'Electronic City',FATHENAGAR:'Fathe nagar',HEBBALA:'Hebbal',INDRANAGAR:'Indiranagar',MIYAPUR:'Miyapur',RSA:'RSA Team',SAKINAKA:'Sakinaka','RR NAGAR':'RR Nagar','HSR LAYOUT':'HSR Layout'})[lc.toUpperCase()]||titleCase(lc); }
       var model= ix.model!=null ? String(r[ix.model]==null?'':r[ix.model]).trim() : '';
       var raw=String(r[ix.desc]==null?'':r[ix.desc]).trim(), pn = cat==='Part' ? NORM(raw) : 'LABOUR';
       if(cat==='Part' && !names[pn]) names[pn]=titleCase(raw);
