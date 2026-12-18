@@ -438,7 +438,7 @@ async function loadAll(){
   state.rental={}; (D.rental||[]).forEach(function(x){ var c=CITY_CODE[x[1]]; if(c) state.rental[c+'|'+x[0]]={rd:+x[2]||0, util:x[3]==null?null:+x[3], fleet:+x[4]||0}; });
   state.extras={}; (D.extras||[]).forEach(function(x){ var c=CITY_CODE[x[1]]; if(!c) return; var k=c+'|'+x[0]+'|'+(x[7]||'')+'|'+(x[8]||''), e=state.extras[k]||(state.extras[k]={st:{},jcs:0,rr:0,rr7:0,tat:0,tatn:0});
     var tn=stName(x[2]), nv={jcs:+x[3]||0, amt:+x[4]||0, rr:+x[5]||0, rr7:+x[6]||0, tat:+x[9]||0, tatn:+x[10]||0, sm:+x[11]||0, lc:+x[12]||0, ap3:+x[13]||0, b1:+x[14]||0, b2:+x[15]||0, b3:+x[16]||0, b4:+x[17]||0, t1:+x[18]||0, t2:+x[19]||0, t3:+x[20]||0, t4:+x[21]||0};
-    ['a','p','c','w'].forEach(function(cat,ci){ for(var bi=1;bi<=4;bi++) nv['tc'+cat+bi]=+x[22+ci*4+bi-1]||0; });   // 18 Dec 2026: cost (A, P, C, W) of job cards by TAT bucket
+    ['a','p','c','w'].forEach(function(cat,ci){ for(var bi=1;bi<=4;bi++){ nv['tc'+cat+bi]=+x[22+ci*4+bi-1]||0; nv['tn'+cat+bi]=+x[38+ci*4+bi-1]||0; } });   // 18 Dec 2026: cost (A, P, C, W) of job cards by TAT bucket
     if(e.st[tn]){ Object.keys(nv).forEach(function(q){ e.st[tn][q]+=nv[q]; }); } else e.st[tn]=nv; e.jcs+=+x[3]||0; e.rr+=+x[5]||0; e.rr7+=+x[6]||0; e.tat+=+x[9]||0; e.tatn+=+x[10]||0; });
   state.mfleet={}; (D.mfleet||[]).forEach(function(x){ var c=CITY_CODE[x[0]]; if(!c) return; var o=state.mfleet[c]||(state.mfleet[c]={_t:0}); o[x[1]]=(o[x[1]]||0)+(+x[2]||0); o._t+=(+x[2]||0); });
   state.refurb={}; (D.refurb||[]).forEach(function(x){ var c=CITY_CODE[x[1]]; if(!c) return; (state.refurb[c]=state.refurb[c]||{})[x[0]]=+x[2]||0; });
@@ -1092,12 +1092,12 @@ function cityCompareHtml(model){
   h+='<tr><th>'+unitName()+'</th>'+cities.map(function(){ return cols.map(function(m,i){ return '<th style="'+bd(i)+'">'+C.monthLabel(m)+'</th>'; }).join(''); }).join('')+'</tr>';
   var sec=function(t){ return '<tr><td colspan="'+nCols+'" style="padding:10px 8px 4px;font-weight:700;color:#0f172a;border-top:2px solid #cbd5e1">'+t+'</td></tr>'; };
   // one table row: getter(city, month) -> number; fmt; dir: +1 higher is worse, -1 higher is better, 0 no colour; kind: tot / less / grey
-  var line=function(label,getter,fmtFn,dir,kind){
+  var line=function(label,getter,fmtFn,dir,kind,cnt){
     var lab=kind==='less'?'color:#6b7280;padding-left:18px':(kind==='grey'?'color:#6b7280':(kind==='sub'?'padding-left:18px;color:#475569':(kind==='tcost'?'padding-left:36px;color:#475569;font-size:12.5px':'')));
     var out='<tr'+(kind==='tot'?' class="tot"':'')+'><td style="'+lab+'">'+label+'</td>';
     cities.forEach(function(c){ var vals=cols.map(function(m){ return model[c][m]?getter(c,m):null; }), bg=shade(vals,kind==='grey'?0:dir), bdg=badge(vals,kind==='grey'?0:dir);
       var lt=String(label).replace(/<[^>]*>/g,'').replace(/^[^A-Za-z]+/,''), ddb=/^P:/.test(lt)?'P':/^A:/.test(lt)?'A':/^C:/.test(lt)?'C':'ALL';   // 12 Nov 2026: the label starts with the hide button, so look at its text   // 6 Nov 2026: click a cell to drill down
-      cols.forEach(function(m,i){ out+=(kind==='tcost'?'<td style="'+bd(i)+'color:#475569">':'<td data-a="dd" data-v="'+ddb+'|'+c+'|'+m+'" title="Click to see hubs, parts and job cards" style="cursor:pointer;'+bd(i)+bg[i]+(kind==='grey'?'color:#6b7280;':'')+'">')+fmtFn(vals[i])+(i===cmpIdx[1]?bdg:'')+'</td>'; }); });
+      cols.forEach(function(m,i){ out+=(kind==='tcost'?'<td style="'+bd(i)+'color:#475569">':'<td data-a="dd" data-v="'+ddb+'|'+c+'|'+m+'" title="Click to see hubs, parts and job cards" style="cursor:pointer;'+bd(i)+bg[i]+(kind==='grey'?'color:#6b7280;':'')+'">')+fmtFn(vals[i])+((cnt&&vals[i]!=null)?(function(){ var n=model[c][m]?cnt(c,m):null; return n!=null?' <span style="font-size:11px;color:#94a3b8" title="job cards in this bucket with this cost">('+Math.round(n).toLocaleString('en-IN')+')</span>':''; })():'')+(i===cmpIdx[1]?bdg:'')+'</td>'; }); });
     return out+'</tr>'; };
   var u=function(fn){ return function(c,m){ var v=fn(c,m,model[c][m]); return v==null?null:val(v,c,m); }; };
   // +/- on each cost line: a hidden line is greyed out and left out of Gross and Net (choice remembered in this browser)
@@ -1120,7 +1120,8 @@ function cityCompareHtml(model){
   var tatFold=function(cat){ try{ return (JSON.parse(localStorage.getItem('rmc_tat_fold')||'{}'))[cat]; }catch(e3){ return false; } };
   var tatBtn=function(cat){ return '<span data-a="tatfold" data-v="'+cat+'" title="'+(tatFold(cat)?'Show':'Hide')+' this category by service TAT" style="display:inline-block;width:18px;height:18px;line-height:16px;text-align:center;border:1px solid #cbd5e1;border-radius:4px;margin-right:6px;cursor:pointer;color:#475569;font-size:10px">'+(tatFold(cat)?'\u25b8':'\u25be')+'</span>'; };
   var tatRows=function(cat,name,key){ if(!on(cat)||tatFold(cat)) return ''; var out='';
-    TATB.forEach(function(b){ out+=line('TAT \u00b7 '+b[1]+' <span style="color:#94a3b8">('+name+')</span>',u(function(c,m,d){ var e=extrasFor(c,m); if(!e) return null; var tot=e['tc'+key+'1']+e['tc'+key+'2']+e['tc'+key+'3']+e['tc'+key+'4']; if(!tot) return null; return (d[cat]||0)*e['tc'+key+b[0]]/tot; }),FM,0,'tcost'); }); return out; };
+    TATB.forEach(function(b){ var cntOf=function(c,m){ var e=extrasFor(c,m); return e?(e['tn'+key+b[0]]||0):null; };
+      out+=line('TAT \u00b7 '+b[1]+' <span style="color:#94a3b8">('+name+')</span>',u(function(c,m,d){ var e=extrasFor(c,m); if(!e) return null; var tot=e['tc'+key+'1']+e['tc'+key+'2']+e['tc'+key+'3']+e['tc'+key+'4']; if(!tot) return null; return (d[cat]||0)*e['tc'+key+b[0]]/tot; }),function(v){ return FM(v); },0,'tcost',cntOf); }); return out; };
   h+=tog('P',tatBtn('P')+'P: Rider-payable',u(comp.P),1);
   h+=tatRows('P','Rider-payable','p');
   h+=tog('A',tatBtn('A')+'A: Wear & Tear',u(comp.A),1);
@@ -1514,7 +1515,7 @@ function periodDays(m){ if(/p$/.test(m) || isPartialMonth(m)) return window.RMC_
 function extrasFor(city, m){ var cs=city==='ALL'?state.F.cities:[city], out=null, sel=(state.stSel||[]);
   cs.forEach(function(c){ var e=(state.extras||{})[c+'|'+m+'|'+(state.F.dyear||'')+'|'+(state.F.model||'')]; if(!e) return; out=out||{st:{},jcs:0,rr:0,rr7:0,tat:0,tatn:0,sm:0,smd:0,lc:0,ap3:0,t1:0,t2:0,t3:0,t4:0,tca1:0,tca2:0,tca3:0,tca4:0,tcp1:0,tcp2:0,tcp3:0,tcp4:0,tcc1:0,tcc2:0,tcc3:0,tcc4:0,tcw1:0,tcw2:0,tcw3:0,tcw4:0};
     Object.keys(e.st).forEach(function(t){ var o=out.st[t]||(out.st[t]={jcs:0,amt:0,b1:0,b2:0,b3:0,b4:0}); o.jcs+=e.st[t].jcs; o.amt+=e.st[t].amt; o.b1+=e.st[t].b1||0; o.b2+=e.st[t].b2||0; o.b3+=e.st[t].b3||0; o.b4+=e.st[t].b4||0;
-      if(!sel.length || sel.indexOf(t)>=0){ out.rr+=e.st[t].rr||0; out.rr7+=e.st[t].rr7||0; out.tat+=e.st[t].tat||0; out.tatn+=e.st[t].tatn||0; out.sm+=e.st[t].sm||0; out.smd+=e.st[t].jcs||0; out.lc+=e.st[t].lc||0; out.ap3+=e.st[t].ap3||0; out.t1+=e.st[t].t1||0; out.t2+=e.st[t].t2||0; out.t3+=e.st[t].t3||0; out.t4+=e.st[t].t4||0; ['a','p','c','w'].forEach(function(cat){ for(var bi=1;bi<=4;bi++) out['tc'+cat+bi]+=e.st[t]['tc'+cat+bi]||0; }); } });
+      if(!sel.length || sel.indexOf(t)>=0){ out.rr+=e.st[t].rr||0; out.rr7+=e.st[t].rr7||0; out.tat+=e.st[t].tat||0; out.tatn+=e.st[t].tatn||0; out.sm+=e.st[t].sm||0; out.smd+=e.st[t].jcs||0; out.lc+=e.st[t].lc||0; out.ap3+=e.st[t].ap3||0; out.t1+=e.st[t].t1||0; out.t2+=e.st[t].t2||0; out.t3+=e.st[t].t3||0; out.t4+=e.st[t].t4||0; ['a','p','c','w'].forEach(function(cat){ for(var bi=1;bi<=4;bi++){ out['tc'+cat+bi]+=e.st[t]['tc'+cat+bi]||0; out['tn'+cat+bi]=(out['tn'+cat+bi]||0)+(e.st[t]['tn'+cat+bi]||0); } }); } });
     out.jcs+=e.jcs; }); return out; }
 // refurb penetration: refurbished units / (refurbished + new) for parts that have a refurbished version; top-10 parts share of parts cost
 var _pmCache={n:-1,v:{}};
