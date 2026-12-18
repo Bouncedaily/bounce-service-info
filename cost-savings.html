@@ -253,7 +253,7 @@
   <div id="cstab-refurbpct" style="display:none">
     <div class="ctl-bar" style="margin-bottom:16px;justify-content:space-between">
       <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
-        <div style="font-size:12px;color:var(--muted,#64748b)">Refurb % = refurbished-variant usage ÷ total usage (refurb + non-refurb) of that part, per month. Sorted best-first within each city; parts with no usage data sit at the bottom. Use the toggle to show the &#8377; each part saved instead: (OEM benchmark price &minus; amount paid), counting the categories selected in Admin (Refurb % itself always leaves out Warranty). Every refurb part in the mapping list (Admin &rarr; Add Mapping) is listed here automatically; anything not in that list is in the Other row, so each column adds up to the Cost Saving % tab. Click a cell to see the job cards behind it. The running month is month-to-date.</div>
+        <div style="font-size:12px;color:var(--muted,#64748b)">Refurb % = refurbished-variant usage ÷ total usage (refurb + non-refurb) of that part, per month. Sorted best-first within each city; parts with no usage data sit at the bottom. Use the toggle to show the &#8377; each part saved instead: (OEM benchmark price &minus; amount paid), counting the categories selected in Admin (Refurb % itself always leaves out Warranty). Every refurb part in the mapping list (Admin &rarr; Add Mapping) is listed here automatically; anything not in that list is in the Other row, so each column adds up to the Cost Saving % tab. Click a cell to see the job cards behind it. The running month is month-to-date. <b>Could save</b> shows the extra &#8377; that would have been saved if the new (non-refurb) units of that part had been refurbished too, at the average saving per refurb unit of that part (a * means the month had no refurb unit, so the part&#39;s average for that city is used). It is a ceiling, since refurb stock is limited.</div>
         <div style="display:flex;align-items:center;gap:10px;font-size:11px;color:var(--muted,#64748b)">
           <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:3px;background:#f0fdf4;border:1px solid #bbf7d0;display:inline-block"></span>≥80%</span>
           <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:3px;background:#fffbeb;border:1px solid #fde68a;display:inline-block"></span>40-79%</span>
@@ -261,7 +261,7 @@
         </div>
       </div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-        <div class="seg" id="refurbpct-mode" role="group" aria-label="Show"><button class="seg-btn on" data-mode="pct" onclick="setRefurbPctMode('pct')">% refurb</button><button class="seg-btn" data-mode="amt" onclick="setRefurbPctMode('amt')">&#8377; Amount saved</button></div>
+        <div class="seg" id="refurbpct-mode" role="group" aria-label="Show"><button class="seg-btn on" data-mode="pct" onclick="setRefurbPctMode('pct')">% refurb</button><button class="seg-btn" data-mode="amt" onclick="setRefurbPctMode('amt')">&#8377; Amount saved</button><button class="seg-btn" data-mode="pot" onclick="setRefurbPctMode('pot')">&#8377; Could save</button></div>
         <button class="btn secondary" id="refurbpct-export-btn" style="display:none" onclick="exportRefurbPctCSV()">⬇ Export CSV</button>
       </div>
     </div>
@@ -635,7 +635,7 @@ function exportSavingsPctCSV() {
   a.click();
 }
 
-var refurbPctMode = 'pct';   // 'pct' = refurb share, 'amt' = the rupee amount each part saved
+var refurbPctMode = 'pct';   // 'pct' = refurb share, 'amt' = the rupee amount each part saved, 'pot' = extra rupees that could be saved
 function fmtRs(v) { var n = Math.round(Number(v) || 0); return (n < 0 ? '\u2212\u20b9' : '\u20b9') + Math.abs(n).toLocaleString('en-IN'); }
 async function ensureSavingsRows(force) {   // the city totals from the Cost Saving % tab, so the Other / Total rows tie to it
   if (window._savingsPctRows && !force) return;
@@ -645,9 +645,9 @@ async function ensureSavingsRows(force) {   // the city totals from the Cost Sav
   } catch (e) {}
 }
 async function setRefurbPctMode(m) {
-  refurbPctMode = (m === 'amt') ? 'amt' : 'pct';
+  refurbPctMode = (m === 'amt' || m === 'pot') ? m : 'pct';
   document.querySelectorAll('#refurbpct-mode .seg-btn').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-mode') === refurbPctMode); });
-  if (refurbPctMode === 'amt') await ensureSavingsRows(false);
+  if (refurbPctMode !== 'pct') await ensureSavingsRows(false);
   if (window._refurbPctRows) renderRefurbPctTables(window._refurbPctRows);
 }
 // RPC call with the login token (8 s DB limit; the anon key gets only 3 s), anon fallback, one retry
@@ -672,7 +672,7 @@ async function loadRefurbPct() {
     if (!Array.isArray(rows)) { window._refurbPctLoaded = false; box.innerHTML = '<div class="empty" style="padding:24px;color:#dc2626">Could not load — <a href="#" onclick="window._refurbPctLoaded=true;loadRefurbPct();return false;">try again</a>.</div>'; return; }
     window._refurbPctRows = rows;
     buildRefurbNames(rows);
-    if (refurbPctMode === 'amt') await ensureSavingsRows(true);
+    if (refurbPctMode !== 'pct') await ensureSavingsRows(true);
     renderRefurbPctTables(rows);
     if (rows.length) document.getElementById('refurbpct-export-btn').style.display = '';
   } catch (e) {
@@ -683,7 +683,7 @@ async function loadRefurbPct() {
 
 function renderRefurbPctTables(rows) {
   var box = document.getElementById('refurbpct-body');
-  var amt = refurbPctMode === 'amt';
+  var amt = refurbPctMode === 'amt', pot = refurbPctMode === 'pot';
   if (!rows.length) { box.innerHTML = '<div class="empty" style="padding:24px;text-align:center;color:var(--muted,#64748b)">No refurb usage data found.</div>'; return; }
 
   var months = [...new Set(rows.map(function(r){ return r.month; }))].sort();
@@ -711,6 +711,19 @@ function renderRefurbPctTables(rows) {
     var parts = [...new Set(cityRows.map(function(r){ return r.part_name || r.part_number; }))];
     var findCell = function(part, m){ return cityRows.find(function(r){ return (r.part_name||r.part_number) === part && r.month === m; }); };
 
+    // Could-save view: the extra rupees if the new units had been refurb, at this part's saving per refurb unit
+    var unitAvg = {};
+    parts.forEach(function(pn) {
+      var s1 = 0, q1 = 0;
+      cityRows.forEach(function(r) { if ((r.part_name || r.part_number) === pn && Number(r.refurb_qty) > 0 && r.saved_amount != null) { s1 += Number(r.saved_amount); q1 += Number(r.refurb_qty); } });
+      unitAvg[pn] = q1 > 0 ? s1 / q1 : null;
+    });
+    var potOf = function(c, pn) {
+      if (!c || !(Number(c.nonrefurb_qty) > 0) || c.saved_amount == null) return null;
+      var est = !(Number(c.refurb_qty) > 0), u = est ? unitAvg[pn] : Number(c.saved_amount) / Number(c.refurb_qty);
+      if (u == null) return null;
+      return { v: Math.max(0, u) * Number(c.nonrefurb_qty), u: u, est: est };
+    };
     // Best-first: parts with the highest latest-month % surface at the top.
     // Parts with no usage data at all are always pushed to the bottom,
     // regardless of sort direction -- "no data" isn't "best" or "worst",
@@ -718,8 +731,9 @@ function renderRefurbPctTables(rows) {
     // misleading.
     parts.sort(function(a, b) {
       var pa = findCell(a, latestMonth), pb = findCell(b, latestMonth);
-      var va = amt ? (pa && pa.total_qty > 0 && pa.saved_amount != null ? Number(pa.saved_amount) : null) : (pa && pa.refurb_pct != null ? pa.refurb_pct : null);
-      var vb = amt ? (pb && pb.total_qty > 0 && pb.saved_amount != null ? Number(pb.saved_amount) : null) : (pb && pb.refurb_pct != null ? pb.refurb_pct : null);   // amount view: biggest saver first
+      var ca = pot ? potOf(pa, a) : null, cb = pot ? potOf(pb, b) : null;
+      var va = pot ? (ca ? ca.v : null) : amt ? (pa && pa.total_qty > 0 && pa.saved_amount != null ? Number(pa.saved_amount) : null) : (pa && pa.refurb_pct != null ? pa.refurb_pct : null);
+      var vb = pot ? (cb ? cb.v : null) : amt ? (pb && pb.total_qty > 0 && pb.saved_amount != null ? Number(pb.saved_amount) : null) : (pb && pb.refurb_pct != null ? pb.refurb_pct : null);   // amount view: biggest saver first
       if (va == null && vb == null) return 0;
       if (va == null) return 1;
       if (vb == null) return -1;
@@ -728,7 +742,7 @@ function renderRefurbPctTables(rows) {
 
     html += '<div class="panel" style="min-width:0"><h3>' + city + '</h3>';
     html += '<div style="overflow-x:auto"><table><thead><tr><th style="white-space:nowrap">Part</th>';
-    months.forEach(function(m){ html += '<th class="num" style="white-space:nowrap">' + monthLabel(m) + (m === latestMonth ? (amt && savingsMonthIsRunning(m) ? ' (so far)' : ' (latest)') : '') + '</th>'; });
+    months.forEach(function(m){ html += '<th class="num" style="white-space:nowrap">' + monthLabel(m) + (m === latestMonth ? ((amt || pot) && savingsMonthIsRunning(m) ? ' (so far)' : ' (latest)') : '') + '</th>'; });
     html += '</tr></thead><tbody>';
     parts.forEach(function(part) {
       html += '<tr><td style="white-space:nowrap">' + part + '</td>';
@@ -753,10 +767,15 @@ function renderRefurbPctTables(rows) {
           shown = has ? fmtRs(cell.saved_amount) : (cell && cell.total_qty > 0 && cell.saved_note === 'excluded' ? '<span style="font-size:10px;font-weight:500">excluded</span>' : '—');
           tip = !cell || !(cell.total_qty > 0) ? 'no usage' : cell.saved_amount == null ? (cell.saved_note === 'excluded' ? 'Not counted as a saving: the motor-related rim is left out of savings, as in the Cost Saving % tab' : 'No refurb variant of this part, so nothing is saved') : fmtRs(cell.saved_amount) + ' saved \u00b7 ' + cell.refurb_qty + ' refurb / ' + cell.total_qty + ' total (' + (pct != null ? pct + '%' : '\u2014') + ')';
         }
+        if (pot) {
+          var pc = potOf(cell, part);
+          shown = pc ? fmtRs(pc.v) + (pc.est ? '*' : '') : '\u2014';
+          tip = !cell || !(cell.total_qty > 0) ? 'no usage' : cell.saved_amount == null ? (cell.saved_note === 'excluded' ? 'Not counted: the motor-related rim is left out of savings' : 'No refurb variant of this part, so nothing to save') : !(Number(cell.nonrefurb_qty) > 0) ? 'Already 100% refurb \u2014 nothing more to save' : !pc ? 'No refurb unit of this part in this city yet, so the saving per unit is unknown' : fmtRs(pc.v) + ' more could be saved if the ' + cell.nonrefurb_qty + ' new unit(s) were refurb (now ' + (pct != null ? pct + '%' : '\u2014') + ' refurb), at ' + fmtRs(pc.u) + ' per unit' + (pc.est ? ' (average of this part in the city, as this month had no refurb unit)' : '');
+        }
         var clk = !!(cell && cell.total_qty > 0 && cell.part_number && RP_NAMES[cell.part_number]);
         html += '<td class="num' + (clk ? ' rp-click' : '') + '" style="' + refurbPctHeatColor(pct) + '" title="' + tip + (clk ? ' \u00b7 click for the job cards' : '') + '"' +
           (clk ? ' data-rp-part="' + rpHtml(cell.part_number) + '" data-rp-city="' + rpHtml(city) + '" data-rp-month="' + rpHtml(m) + '" data-rp-label="' + rpHtml(part) + '"' : '') +
-          '>' + shown + (amt ? '' : trend) + '</td>';
+          '>' + shown + (amt || pot ? '' : trend) + '</td>';
       });
       html += '</tr>';
     });
@@ -773,6 +792,21 @@ function renderRefurbPctTables(rows) {
         totHtml += '<td class="num" title="Same figure as the Cost Saving % tab">' + fmtRs(tot) + '</td>';
       });
       html += otherHtml + '</tr>' + totHtml + '</tr>';
+    }
+    if (pot) {   // total extra rupees, and what the Cost Saving % could become
+      var sR = window._savingsPctRows || [];
+      var tH = '<tr class="sp-tot"><td style="white-space:nowrap">Total could save</td>', nowH = '<tr><td style="white-space:nowrap;color:var(--muted,#64748b)">Cost Saving % now</td>', posH = '<tr class="sp-tot"><td style="white-space:nowrap" title="(saved so far + could save) \u00f7 total A+P part spend, as in the Cost Saving % tab">Cost Saving % if all refurb</td>';
+      months.forEach(function(m) {
+        var tp = 0; parts.forEach(function(pn) { var pc2 = potOf(findCell(pn, m), pn); if (pc2) tp += pc2.v; });
+        var cr2 = sR.find(function(r){ return r.city === city && r.month === m; });
+        tH += '<td class="num">' + fmtRs(tp) + '</td>';
+        var tpc = cr2 ? Number(cr2.total_part_cost) : 0;
+        if (!cr2 || !(tpc > 0)) { nowH += '<td class="num" style="color:var(--muted,#94a3b8)">\u2014</td>'; posH += '<td class="num" style="color:var(--muted,#94a3b8)">\u2014</td>'; return; }
+        var sv0 = Number(cr2.refurb_savings) || 0;
+        nowH += '<td class="num">' + (Math.round(1000 * sv0 / tpc) / 10) + '%</td>';
+        posH += '<td class="num">' + (Math.round(1000 * (sv0 + tp) / tpc) / 10) + '%</td>';
+      });
+      html += tH + '</tr>' + nowH + '</tr>' + posH + '</tr>';
     }
     html += '</tbody></table></div></div>';
   });
