@@ -217,6 +217,21 @@
     </div>
   </div>
 
+  <div class="panel" id="hourPanel">
+    <h3>When vehicles come in, by hour of day
+      <span style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <button type="button" class="btn chip hr-kind active" data-k="oos" onclick="hrSetKind('oos')">OOS bikes</button>
+        <button type="button" class="btn chip hr-kind" data-k="rr" onclick="hrSetKind('rr')">Running repair</button>
+        <button type="button" class="btn chip hr-kind" data-k="both" onclick="hrSetKind('both')">Both</button>
+        <span style="width:8px"></span>
+        <button type="button" class="btn chip hr-scale active" data-s="own" onclick="hrSetScale('own')">Each own peak</button>
+        <button type="button" class="btn chip hr-scale" data-s="same" onclick="hrSetScale('same')">Same scale</button>
+      </span>
+    </h3>
+    <div id="hourChart"><div class="empty"><span class="spin"></span>Loading…</div></div>
+    <p class="small" id="hourNote" style="margin:8px 0 0;font-size:11px;color:var(--muted)"></p>
+  </div>
+
   <div class="section-lbl" id="sec3"><span class="n">3</span> Inflow / outflow per technician <span class="zone-badge live">Live</span></div>
   <div class="panel">
     <h3>Technician leaderboard (outflow-side — repairs closed)
@@ -676,11 +691,69 @@ async function loadAll() {
   rpc('get_service_overview_flow', { p_from: from, p_to: to, p_city: city, p_hub: hub })
     .then(flow => safeRender(() => { renderFleet(flow); renderFlow(flow); }));
 
+  // Inflow by hour (ridgeline), follows the same filters
+  loadHourFlow();
+
   // Section 4 — cost, TAT/issue category, parts, vehicles, all issue-category-filterable
   loadSection4();
 
   // Technicians (calls sectionDone internally)
   loadTechnicians(from, to, city, hub);
+}
+
+
+// ---- Inflow by hour of day (ridgeline) ----
+var HR_KIND = 'oos', HR_SCALE = 'own', HR_DATA = null;
+var HR_COL = { oos: '#2563eb', rr: '#ea580c', both: '#7c3aed' };
+function hrSetKind(k) { HR_KIND = k; document.querySelectorAll('.hr-kind').forEach(b => b.classList.toggle('active', b.dataset.k === k)); loadHourFlow(); }
+function hrSetScale(s) { HR_SCALE = s; document.querySelectorAll('.hr-scale').forEach(b => b.classList.toggle('active', b.dataset.s === s)); if (HR_DATA) renderHourFlow(HR_DATA); }
+function hrLabel(h) { return h === 0 ? 'midnight' : h === 12 ? 'noon' : h > 12 ? (h - 12) + 'pm' : h + 'am'; }
+function hrEsc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+async function loadHourFlow() {
+  const box = document.getElementById('hourChart');
+  if (!box) return;
+  const from = document.getElementById('f-from').value, to = document.getElementById('f-to').value;
+  const city = document.getElementById('f-city').value || null, hub = document.getElementById('f-hub').value || null;
+  if (!from || !to) return;
+  box.innerHTML = '<div class="empty"><span class="spin"></span>Loading…</div>';
+  const data = await rpc('get_inflow_by_hour', { p_from: from, p_to: to, p_city: city, p_hub: hub, p_kind: HR_KIND, p_group: city ? 'hub' : 'city' });
+  if (data === null) { box.innerHTML = '<div class="empty" style="color:var(--red)">⚠️ Failed to load — try Apply again.</div>'; return; }
+  HR_DATA = data;
+  renderHourFlow(data);
+}
+function renderHourFlow(d) {
+  const box = document.getElementById('hourChart'), note = document.getElementById('hourNote');
+  const groups = (d && d.groups) || [];
+  if (!groups.length) { box.innerHTML = '<div class="empty">No inflow in this range</div>'; note.textContent = ''; return; }
+  const H0 = 6, H1 = 23, n = H1 - H0 + 1;
+  const W = 900, L = 130, R = 96, T = 10, ROW = 34, PEAK = 48, B = 26;
+  const iw = W - L - R, Ht = T + ROW * (groups.length - 1) + PEAK + B;
+  const x = i => L + (n > 1 ? i / (n - 1) * iw : iw / 2);
+  const col = HR_COL[HR_KIND] || '#2563eb';
+  const series = groups.map(g => (g.hours || []).slice(H0, H1 + 1));
+  const globalMax = Math.max(1, ...series.map(a => Math.max(...a)));
+  let svg = '<svg viewBox="0 0 ' + W + ' ' + Ht + '" style="width:100%;height:auto;display:block">';
+  [6, 9, 12, 15, 18, 21, 23].forEach(h => { const xx = x(h - H0); svg += '<line x1="' + xx + '" y1="' + T + '" x2="' + xx + '" y2="' + (Ht - B) + '" stroke="#e5e7eb" stroke-dasharray="2 3"/><text x="' + xx + '" y="' + (Ht - 8) + '" text-anchor="middle" font-size="10" fill="#6b7280">' + hrLabel(h) + '</text>'; });
+  groups.forEach((g, gi) => {
+    const a = series[gi], mx = HR_SCALE === 'same' ? globalMax : Math.max(1, ...a);
+    const base = T + ROW * gi + PEAK;
+    const pts = a.map((v, i) => [x(i), base - v / mx * PEAK]);
+    let path = 'M' + pts[0][0] + ',' + base + ' L' + pts[0][0] + ',' + pts[0][1];
+    for (let i = 1; i < pts.length; i++) { const cx = (pts[i - 1][0] + pts[i][0]) / 2; path += ' C' + cx + ',' + pts[i - 1][1] + ' ' + cx + ',' + pts[i][1] + ' ' + pts[i][0] + ',' + pts[i][1]; }
+    path += ' L' + pts[pts.length - 1][0] + ',' + base + ' Z';
+    const peakI = a.indexOf(Math.max(...a)), peakTxt = Math.max(...a) > 0 ? 'peak ' + hrLabel(H0 + peakI) : '–';
+    svg += '<path d="' + path + '" fill="' + col + '" fill-opacity="' + (g.total < 30 ? '0.35' : '0.92') + '" stroke="#fff" stroke-width="1.2"><title>' + hrEsc(g.name) + ': ' + a.map((v, i) => hrLabel(H0 + i) + ' ' + v).join(', ') + '</title></path>';
+    svg += '<text x="' + (L - 10) + '" y="' + (base - 3) + '" text-anchor="end" font-size="12" font-weight="600" fill="#111827">' + hrEsc(g.name) + '</text>';
+    svg += '<text x="' + (W - R + 10) + '" y="' + (base - 3) + '" font-size="10.5" fill="#374151">' + Number(g.total).toLocaleString('en-IN') + ' · ' + peakTxt + '</text>';
+  });
+  svg += '</svg>';
+  box.innerHTML = svg;
+  const outside = groups.reduce((s, g) => s + (g.hours || []).reduce((t, v, h) => t + ((h < H0 || h > H1) ? v : 0), 0), 0);
+  const kindTxt = HR_KIND === 'oos' ? 'OOS bikes (Rider Submission, Recovery, Bike Exchange)' : HR_KIND === 'rr' ? 'Running repair' : 'all inflow types';
+  note.textContent = Number(d.total).toLocaleString('en-IN') + ' ' + kindTxt + ' over ' + d.days + ' day(s), by hour in IST, grouped by ' + (document.getElementById('f-city').value ? 'hub' : 'city') + '. ' +
+    (HR_SCALE === 'own' ? 'Each wave is scaled to its own busiest hour, so it shows when a group peaks, not how busy it is; use "Same scale" to compare volume.' : 'All waves share one scale, so heights compare volume.') +
+    (groups.some(g => g.total < 30) ? ' Faded waves have fewer than 30 arrivals, so their shape is not reliable.' : '') +
+    (outside ? ' ' + outside + ' arrival(s) outside 6am to midnight are not drawn.' : '');
 }
 
 function toggleAutoRefresh() {
