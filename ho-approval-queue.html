@@ -194,6 +194,7 @@ tr.row-flag:hover{background:#fee2e2}
   <button id="hqtab-perf-btn" class="hqtab-btn" onclick="hqTab('perf')">Performance</button>
   <button id="hqtab-quality-btn" class="hqtab-btn" onclick="hqTab('quality')">Approval Quality</button>
   <button id="hqtab-nithish-btn" class="hqtab-btn" onclick="hqTab('nithish')">Special Approval</button>
+  <button id="hqtab-partrep-btn" class="hqtab-btn" onclick="hqTab('partrep')">Part Replacement</button>
   <button id="hqtab-history-btn" class="hqtab-btn" onclick="hqTab('history')">Service History</button>
   <button id="hqtab-manual-btn" class="hqtab-btn" onclick="hqTab('manual')">Manual JC</button>
   <button id="hqtab-jcphoto-btn" class="hqtab-btn" onclick="hqTab('jcphoto')" style="display:none">JC Photo Review</button>
@@ -443,6 +444,22 @@ tr.row-flag:hover{background:#fee2e2}
   </select>
 </div>
 <div id="nResults"><div class="empty"><span class="spin"></span>Loading…</div></div>
+</div>
+
+<div id="hqtab-partrep" style="display:none">
+<div class="psub">Brake pads, brake shoes and tyres flagged as needing replacement on job cards, split by whether the part was actually replaced. Counted once per job card, by job card end date (IST). % replaced = Required, replaced &divide; Replacement required.</div>
+<div class="bar">
+  <span class="count" id="prCount">Loading…</span>
+  <input type="date" id="prFrom" onchange="partRepLoad()" style="max-width:150px">
+  <span style="font-size:12px;color:var(--muted)">to</span>
+  <input type="date" id="prTo" onchange="partRepLoad()" style="max-width:150px">
+  <button class="btn" style="padding:8px 12px;font-size:12px" onclick="setPartRepRange(0)">Today</button>
+  <button class="btn" style="padding:8px 12px;font-size:12px" onclick="setPartRepRange(1)">Yesterday</button>
+  <button class="btn" style="padding:8px 12px;font-size:12px" onclick="setPartRepRange(7)">Last 7 days</button>
+  <button class="btn" style="padding:8px 12px;font-size:12px" onclick="setPartRepRange(30)">Last 30 days</button>
+  <button class="btn" id="prExportBtn" style="display:none;margin-left:auto" onclick="exportPerfTableCSV('pr-table','part_replacement_summary')">⬇ Export CSV</button>
+</div>
+<div id="prResults"><div class="empty"><span class="spin"></span>Loading…</div></div>
 </div>
 
 <div id="hqtab-manual" style="display:none">
@@ -1073,12 +1090,75 @@ function setAllJC(open){
 }
 load();
 setInterval(load, 120000); // auto-refresh every 2 minutes; load() only resets the date filter on the true first call, so this won't repeatedly hide older pending JCs or disturb the person's own filter/search selections
-try{ var _lt=localStorage.getItem('hq_last_tab'); if(_lt==='perf'||_lt==='quality'||_lt==='nithish'||(_lt==='jcphoto'&&jcPhotoAllowed())) setTimeout(()=>hqTab(_lt), 0); }catch(e){}
+try{ var _lt=localStorage.getItem('hq_last_tab'); if(_lt==='perf'||_lt==='quality'||_lt==='nithish'||_lt==='partrep'||(_lt==='jcphoto'&&jcPhotoAllowed())) setTimeout(()=>hqTab(_lt), 0); }catch(e){}
 setInterval(renderSyncedAt, 30000); // keep "X min ago" current between full reloads
 
 // ══════════════════ HO Approval Performance tab ══════════════════
 let PF_INIT=false;
 let QUALITY_INIT=false;
+// ---- Part Replacement tab (added 21 Dec 2026) ----
+// Brake pads / shoes / tyres flagged "Required" on job cards vs whether they were actually replaced.
+// Data comes from the get_part_replacement_summary RPC (one count per job card, by end date IST).
+let PARTREP_INIT=false;
+function setPartRepRange(n){
+  var to=new Date(Date.now()+5.5*60*60*1000);
+  var from=new Date(to);
+  if(n==='y'){ to.setDate(to.getDate()-1); from=new Date(to); }
+  else if(n>1) from.setDate(from.getDate()-(n-1));
+  document.getElementById('prFrom').value=from.toISOString().slice(0,10);
+  document.getElementById('prTo').value=to.toISOString().slice(0,10);
+  partRepLoad();
+}
+async function partRepLoad(){
+  var f=document.getElementById('prFrom').value, t=document.getElementById('prTo').value;
+  var box=document.getElementById('prResults'), cnt=document.getElementById('prCount');
+  if(!f||!t){ return; }
+  box.innerHTML='<div class="empty"><span class="spin"></span>Loading…</div>';
+  document.getElementById('prExportBtn').style.display='none';
+  try{
+    var r=await fetch(SB+'/rest/v1/rpc/get_part_replacement_summary',{method:'POST',headers:{...HDR,'Content-Type':'application/json'},body:JSON.stringify({p_from:f,p_to:t})});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    var rows=await r.json();
+    partRepRender(rows,f,t);
+  }catch(e){
+    cnt.textContent='Could not load';
+    box.innerHTML='<div class="empty">Could not load part replacement data ('+esc(e.message)+'). Try again in a moment.</div>';
+  }
+}
+function partRepRender(rows,f,t){
+  var cnt=document.getElementById('prCount'), box=document.getElementById('prResults');
+  rows=(rows||[]).filter(function(x){return x.required>0;});
+  if(!rows.length){ cnt.textContent='No data'; box.innerHTML='<div class="empty">No replacement-required flags found for '+esc(fmtDate(f))+' to '+esc(fmtDate(t))+'.</div>'; return; }
+  var order=['Bangalore','NCR','Hyderabad','Mumbai','Chennai'];
+  var cities=[...new Set(rows.map(function(x){return x.city;}))].sort(function(a,b){
+    var ia=order.indexOf(a), ib=order.indexOf(b); ia=ia<0?99:ia; ib=ib<0?99:ib; return ia-ib||a.localeCompare(b); });
+  var parts=['Front Brake Pad','Rear Brake Pad','Front Brake Shoe','Rear Brake Shoe','Front Tyre (90/90)','Rear Tyre (110/70)'];
+  var tot={}; parts.forEach(function(p){ tot[p]={required:0,replaced:0,not_replaced:0}; });
+  var pct=function(a,b){ return b>0 ? Math.round(100*a/b)+'%' : '—'; };
+  var html='<div style="overflow-x:auto"><table class="perf-tbl" id="pr-table"><thead><tr>'
+    +'<th style="cursor:default">City</th><th style="cursor:default">Part</th>'
+    +'<th style="cursor:default;text-align:right">Replacement required</th><th style="cursor:default;text-align:right">Required, replaced</th>'
+    +'<th style="cursor:default;text-align:right">Required, not replaced</th><th style="cursor:default;text-align:right">% replaced</th></tr></thead><tbody>';
+  var line=function(city,part,o,first){
+    return '<tr><td'+(first?' style="font-weight:700"':' style="color:var(--muted2)"')+'>'+esc(city)+'</td><td>'+esc(part)+'</td>'
+      +'<td style="text-align:right">'+nf(o.required)+'</td><td style="text-align:right">'+nf(o.replaced)+'</td>'
+      +'<td style="text-align:right">'+nf(o.not_replaced)+'</td><td style="text-align:right;font-weight:600">'+pct(o.replaced,o.required)+'</td></tr>';
+  };
+  cities.forEach(function(c){
+    var first=true;
+    parts.forEach(function(p){
+      var o=rows.find(function(x){return x.city===c&&x.part===p;})||{required:0,replaced:0,not_replaced:0};
+      tot[p].required+=o.required; tot[p].replaced+=o.replaced; tot[p].not_replaced+=o.not_replaced;
+      html+=line(c,p,o,first); first=false;
+    });
+  });
+  var firstT=true;
+  parts.forEach(function(p){ html+=line('All cities',p,tot[p],firstT); firstT=false; });
+  html+='</tbody></table></div>';
+  box.innerHTML=html;
+  cnt.textContent=fmtDate(f)+' to '+fmtDate(t);
+  document.getElementById('prExportBtn').style.display='';
+}
 let NITHISH_INIT=false;
 function jcPhotoAllowed(){ try{ var s=JSON.parse(localStorage.getItem('sb_session')||sessionStorage.getItem('sb_session')||'{}'); return s.role==='admin' || !!(s.permissions&&s.permissions.jc_photo_review); }catch(e){ return false; } }
 (function(){ var b=document.getElementById('hqtab-jcphoto-btn'); if(b && jcPhotoAllowed()) b.style.display=''; })();
@@ -1088,6 +1168,8 @@ function hqTab(t){
   document.getElementById('hqtab-perf').style.display=(t==='perf')?'':'none';
   document.getElementById('hqtab-quality').style.display=(t==='quality')?'':'none';
   document.getElementById('hqtab-nithish').style.display=(t==='nithish')?'':'none';
+  document.getElementById('hqtab-partrep').style.display=(t==='partrep')?'':'none';
+  document.getElementById('hqtab-partrep-btn').classList.toggle('active', t==='partrep');
   document.getElementById('hqtab-history').style.display=(t==='history')?'':'none';
   document.getElementById('hqtab-manual').style.display=(t==='manual')?'':'none';
   document.getElementById('hqtab-jcphoto').style.display=(t==='jcphoto')?'':'none';
@@ -1104,6 +1186,7 @@ function hqTab(t){
   if(t==='perf' && !PF_INIT){ PF_INIT=true; perfBoot(); }
   if(t==='quality' && !QUALITY_INIT){ QUALITY_INIT=true; qualityBoot(); }
   if(t==='nithish' && !NITHISH_INIT){ NITHISH_INIT=true; nithishBoot(); }
+  if(t==='partrep' && !PARTREP_INIT){ PARTREP_INIT=true; setPartRepRange(7); }
   if(t==='history' && !SVC_DIMS_INIT){ SVC_DIMS_INIT=true; loadSvcDims().then(loadServiceHistory); }
   if(t==='manual'){ setTimeout(function(){ var b=document.getElementById('mjc-input'); if(b) b.focus(); },0); }
 }
