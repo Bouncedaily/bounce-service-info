@@ -447,7 +447,7 @@ tr.row-flag:hover{background:#fee2e2}
 </div>
 
 <div id="hqtab-partrep" style="display:none">
-<div class="psub">Brake pads, brake shoes and tyres flagged as needing replacement on job cards, split by whether the part was actually replaced. Counted once per job card, by job card end date (IST). % replaced = Required, replaced &divide; Replacement required.</div>
+<div class="psub">Brake pads, brake shoes and tyres flagged as needing replacement on job cards, by HO user, split by whether the part was actually replaced. Counted once per job card, by job card end date (IST). % replaced = Required, replaced &divide; Replacement required. Cells are shaded relative to each other: for % replaced the lowest are darkest, for counts the highest are darkest. Use the city filter and the Show switch to change the view.</div>
 <div class="bar">
   <span class="count" id="prCount">Loading…</span>
   <input type="date" id="prFrom" onchange="partRepLoad()" style="max-width:150px">
@@ -457,7 +457,11 @@ tr.row-flag:hover{background:#fee2e2}
   <button class="btn" style="padding:8px 12px;font-size:12px" onclick="setPartRepRange(1)">Yesterday</button>
   <button class="btn" style="padding:8px 12px;font-size:12px" onclick="setPartRepRange(7)">Last 7 days</button>
   <button class="btn" style="padding:8px 12px;font-size:12px" onclick="setPartRepRange(30)">Last 30 days</button>
-  <button class="btn" id="prExportBtn" style="display:none;margin-left:auto" onclick="exportPerfTableCSV('pr-table','part_replacement_summary')">⬇ Export CSV</button>
+  <select id="prCity" onchange="partRepRender()" style="padding:8px 10px;border:1px solid var(--border2);border-radius:8px;font-size:13px;font-family:inherit"><option value="">All cities</option></select>
+  <select id="prMetric" onchange="partRepRender()" title="Show in the cells" style="padding:8px 10px;border:1px solid var(--border2);border-radius:8px;font-size:13px;font-family:inherit">
+    <option value="pct">Show: % replaced</option><option value="req">Show: Replacement required</option><option value="nrep">Show: Required, not replaced</option>
+  </select>
+  <button class="btn" id="prExportBtn" style="display:none;margin-left:auto" onclick="exportPartRepCSV()">⬇ Export CSV</button>
 </div>
 <div id="prResults"><div class="empty"><span class="spin"></span>Loading…</div></div>
 </div>
@@ -1109,6 +1113,7 @@ function setPartRepRange(n){
   document.getElementById('prTo').value=to.toISOString().slice(0,10);
   partRepLoad();
 }
+let PR_DATA=[], PR_RANGE=['',''];
 async function partRepLoad(){
   var f=document.getElementById('prFrom').value, t=document.getElementById('prTo').value;
   var box=document.getElementById('prResults'), cnt=document.getElementById('prCount');
@@ -1116,48 +1121,79 @@ async function partRepLoad(){
   box.innerHTML='<div class="empty"><span class="spin"></span>Loading…</div>';
   document.getElementById('prExportBtn').style.display='none';
   try{
-    var r=await fetch(SB+'/rest/v1/rpc/get_part_replacement_summary',{method:'POST',headers:{...HDR,'Content-Type':'application/json'},body:JSON.stringify({p_from:f,p_to:t})});
+    var r=await fetch(SB+'/rest/v1/rpc/get_part_replacement_by_user',{method:'POST',headers:{...HDR,'Content-Type':'application/json'},body:JSON.stringify({p_from:f,p_to:t})});
     if(!r.ok) throw new Error('HTTP '+r.status);
-    var rows=await r.json();
-    partRepRender(rows,f,t);
+    PR_DATA=await r.json(); PR_RANGE=[f,t];
+    // fill the city filter from the data, keeping the current choice if it still exists
+    var sel=document.getElementById('prCity'), cur=sel.value;
+    var order=['Bangalore','NCR','Hyderabad','Mumbai','Chennai'];
+    var cities=[...new Set(PR_DATA.map(function(x){return x.city;}))].sort(function(a,b){
+      var ia=order.indexOf(a), ib=order.indexOf(b); ia=ia<0?99:ia; ib=ib<0?99:ib; return ia-ib||a.localeCompare(b); });
+    sel.innerHTML='<option value="">All cities</option>'+cities.map(function(c){return '<option'+(c===cur?' selected':'')+'>'+esc(c)+'</option>';}).join('');
+    partRepRender();
   }catch(e){
     cnt.textContent='Could not load';
     box.innerHTML='<div class="empty">Could not load part replacement data ('+esc(e.message)+'). Try again in a moment.</div>';
   }
 }
-function partRepRender(rows,f,t){
-  var cnt=document.getElementById('prCount'), box=document.getElementById('prResults');
-  rows=(rows||[]).filter(function(x){return x.required>0;});
-  if(!rows.length){ cnt.textContent='No data'; box.innerHTML='<div class="empty">No replacement-required flags found for '+esc(fmtDate(f))+' to '+esc(fmtDate(t))+'.</div>'; return; }
-  var order=['Bangalore','NCR','Hyderabad','Mumbai','Chennai'];
-  var cities=[...new Set(rows.map(function(x){return x.city;}))].sort(function(a,b){
-    var ia=order.indexOf(a), ib=order.indexOf(b); ia=ia<0?99:ia; ib=ib<0?99:ib; return ia-ib||a.localeCompare(b); });
-  var parts=['Front Brake Pad','Rear Brake Pad','Front Brake Shoe','Rear Brake Shoe','Front Tyre (90/90)','Rear Tyre (110/70)'];
-  var tot={}; parts.forEach(function(p){ tot[p]={required:0,replaced:0,not_replaced:0}; });
-  var pct=function(a,b){ return b>0 ? Math.round(100*a/b)+'%' : '—'; };
-  var html='<div style="overflow-x:auto"><table class="perf-tbl" id="pr-table"><thead><tr>'
-    +'<th style="cursor:default">City</th><th style="cursor:default">Part</th>'
-    +'<th style="cursor:default;text-align:right">Replacement required</th><th style="cursor:default;text-align:right">Required, replaced</th>'
-    +'<th style="cursor:default;text-align:right">Required, not replaced</th><th style="cursor:default;text-align:right">% replaced</th></tr></thead><tbody>';
-  var line=function(city,part,o,first){
-    return '<tr><td'+(first?' style="font-weight:700"':' style="color:var(--muted2)"')+'>'+esc(city)+'</td><td>'+esc(part)+'</td>'
-      +'<td style="text-align:right">'+nf(o.required)+'</td><td style="text-align:right">'+nf(o.replaced)+'</td>'
-      +'<td style="text-align:right">'+nf(o.not_replaced)+'</td><td style="text-align:right;font-weight:600">'+pct(o.replaced,o.required)+'</td></tr>';
-  };
-  cities.forEach(function(c){
-    var first=true;
-    parts.forEach(function(p){
-      var o=rows.find(function(x){return x.city===c&&x.part===p;})||{required:0,replaced:0,not_replaced:0};
-      tot[p].required+=o.required; tot[p].replaced+=o.replaced; tot[p].not_replaced+=o.not_replaced;
-      html+=line(c,p,o,first); first=false;
-    });
+var PR_PARTS=['Front Brake Pad','Rear Brake Pad','Front Brake Shoe','Rear Brake Shoe','Front Tyre (90/90)','Rear Tyre (110/70)'];
+// HO user x part totals for the chosen city ("" = all cities added together)
+function partRepAgg(){
+  var city=document.getElementById('prCity').value, users={};
+  (PR_DATA||[]).forEach(function(x){
+    if(city && x.city!==city) return;
+    var u=users[x.ho_user]||(users[x.ho_user]={name:x.ho_user,parts:{},req:0,rep:0,nrep:0});
+    var o=u.parts[x.part]||(u.parts[x.part]={req:0,rep:0,nrep:0});
+    o.req+=x.required; o.rep+=x.replaced; o.nrep+=x.not_replaced;
+    u.req+=x.required; u.rep+=x.replaced; u.nrep+=x.not_replaced;
   });
-  var firstT=true;
-  parts.forEach(function(p){ html+=line('All cities',p,tot[p],firstT); firstT=false; });
+  var list=Object.values(users).sort(function(a,b){return b.req-a.req||a.name.localeCompare(b.name);});
+  var tot={name:'All HO users',parts:{},req:0,rep:0,nrep:0};
+  list.forEach(function(u){ PR_PARTS.forEach(function(p){
+    var o=u.parts[p]; if(!o) return;
+    var t=tot.parts[p]||(tot.parts[p]={req:0,rep:0,nrep:0}); t.req+=o.req; t.rep+=o.rep; t.nrep+=o.nrep;
+  }); tot.req+=u.req; tot.rep+=u.rep; tot.nrep+=u.nrep; });
+  return {list:list,tot:tot,city:city};
+}
+function partRepRender(){
+  var f=PR_RANGE[0], t=PR_RANGE[1];
+  var cnt=document.getElementById('prCount'), box=document.getElementById('prResults');
+  var A=partRepAgg(), list=A.list, tot=A.tot, metric=document.getElementById('prMetric').value||'pct';
+  if(!list.length){ cnt.textContent='No data'; box.innerHTML='<div class="empty">No replacement-required flags found'+(A.city?' in '+esc(A.city):'')+' for '+esc(fmtDate(f))+' to '+esc(fmtDate(t))+'.</div>'; document.getElementById('prExportBtn').style.display='none'; return; }
+  // value shown in a cell, and the small line under it
+  var val=function(o){ if(!o||!o.req) return null; return metric==='pct' ? Math.round(100*o.rep/o.req) : (metric==='req' ? o.req : o.nrep); };
+  var main=function(o){ var v=val(o); return v==null ? '—' : (metric==='pct' ? v+'%' : nf(v)); };
+  var sub=function(o){ if(!o||!o.req) return ''; return metric==='pct' ? nf(o.rep)+' of '+nf(o.req) : (metric==='req' ? nf(o.rep)+' replaced' : 'of '+nf(o.req)); };
+  // shading is relative to the other cells (user rows only): lowest % darkest, or highest count darkest
+  var vals=[]; list.forEach(function(u){ PR_PARTS.forEach(function(p){ var v=val(u.parts[p]); if(v!=null) vals.push(v); }); });
+  var mn=Math.min.apply(null,vals), mx=Math.max.apply(null,vals), span=(mx-mn)||1;
+  var shade=function(o){ var v=val(o); if(v==null) return ''; var k=(metric==='pct') ? (mx-v)/span : (v-mn)/span; return 'background:rgba(214,40,40,'+(0.05+0.30*k).toFixed(3)+');'; };
+  var cell=function(o,shaded,bold){ return '<td style="text-align:right;'+(shaded?shade(o):'')+(bold?'font-weight:700;':'')+'"><div style="font-weight:600">'+main(o)+'</div><div style="font-size:10.5px;color:var(--muted)">'+sub(o)+'</div></td>'; };
+  var html='<div style="overflow-x:auto"><table class="perf-tbl" id="pr-table"><thead><tr><th style="cursor:default;position:sticky;left:0;background:#fff">HO user</th>';
+  PR_PARTS.forEach(function(p){ html+='<th style="cursor:default;text-align:right">'+esc(p)+'</th>'; });
+  html+='<th style="cursor:default;text-align:right">All parts</th></tr></thead><tbody>';
+  var row=function(u,shaded,bold){
+    var r='<tr><td style="font-weight:700;position:sticky;left:0;background:#fff;white-space:nowrap">'+esc(u.name)+'</td>';
+    PR_PARTS.forEach(function(p){ r+=cell(u.parts[p],shaded,false); });
+    return r+cell(u,false,true)+'</tr>';
+  };
+  list.forEach(function(u){ html+=row(u,true); });
+  html+=row(tot,false);
   html+='</tbody></table></div>';
   box.innerHTML=html;
-  cnt.textContent=fmtDate(f)+' to '+fmtDate(t);
+  cnt.textContent=fmtDate(f)+' to '+fmtDate(t)+' · '+(A.city||'All cities')+' · '+list.length+' HO user'+(list.length===1?'':'s');
   document.getElementById('prExportBtn').style.display='';
+}
+// CSV keeps the long format (one line per HO user and part) so nothing is lost
+function exportPartRepCSV(){
+  var A=partRepAgg(), q=function(s){ return '"'+String(s).replace(/"/g,'""')+'"'; };
+  var lines=[['City','HO user','Part','Replacement required','Required, replaced','Required, not replaced','% replaced'].map(q).join(',')];
+  var add=function(u){ PR_PARTS.forEach(function(p){ var o=u.parts[p]||{req:0,rep:0,nrep:0};
+    lines.push([A.city||'All cities',u.name,p,o.req,o.rep,o.nrep,o.req?Math.round(100*o.rep/o.req)+'%':''].map(q).join(',')); }); };
+  A.list.forEach(add); add(A.tot);
+  var blob=new Blob(['\ufeff'+lines.join('\n')],{type:'text/csv;charset=utf-8;'});
+  var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='part_replacement_by_ho_user_'+new Date().toISOString().slice(0,10)+'.csv'; a.click();
 }
 let NITHISH_INIT=false;
 function jcPhotoAllowed(){ try{ var s=JSON.parse(localStorage.getItem('sb_session')||sessionStorage.getItem('sb_session')||'{}'); return s.role==='admin' || !!(s.permissions&&s.permissions.jc_photo_review); }catch(e){ return false; } }
