@@ -2579,7 +2579,7 @@ async function loadRemarksFor(rows, _attempt) {
 
   async function fetchChunk(regs, attempt) {
     const list = regs.map(r => encodeURIComponent(r)).join(',');
-    const url = `${SB}/rest/v1/oos_remarks?reg_number=in.(${list})&select=reg_number,oos_since,remark_type,remark_text,department,po_number_category`;
+    const url = `${SB}/rest/v1/oos_remarks?reg_number=in.(${list})&select=reg_number,oos_since,remark_type,remark_text,department,po_number_category,updated_at,updated_by`;
     try {
       const res = await fetch(url, { headers: await authHDR() });
       if (!res.ok) {
@@ -2590,7 +2590,7 @@ async function loadRemarksFor(rows, _attempt) {
       const data = await res.json();
       data.forEach(rec => {
         REMARKS_CACHE[remarkKey(rec.reg_number, rec.oos_since)] = { remark_type: rec.remark_type, remark_text: rec.remark_text, department: rec.department, po_number_category: rec.po_number_category };
-        REMARKS_SAVED[remarkKey(rec.reg_number, rec.oos_since)] = { remark_type: rec.remark_type, remark_text: rec.remark_text, department: rec.department, po_number_category: rec.po_number_category };
+        REMARKS_SAVED[remarkKey(rec.reg_number, rec.oos_since)] = { remark_type: rec.remark_type, remark_text: rec.remark_text, department: rec.department, po_number_category: rec.po_number_category, updated_at: rec.updated_at, updated_by: rec.updated_by };
       });
       return true;
     } catch (e) {
@@ -3215,7 +3215,14 @@ function subOrderFor(d) {
 }
 function deptEsc(v) { return String(v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function deptQ(v) { return JSON.stringify(v).replace(/'/g, '&#39;'); }
-function deptPivot(oos, field, rowDefs, firstHead) {
+function deptWhen(iso) { const d = new Date(iso); if (isNaN(d)) return ''; const dt = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }), tm = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }); return dt + ', ' + tm; }
+function deptWho(em) { const n = String(em || '').split('@')[0].replace(/[._]+/g, ' ').trim(); return n ? n.replace(/\b\w/g, c => c.toUpperCase()) : ''; }
+function deptLatest(list) {   // newest remark edit among these bikes' saved records
+  let best = null;
+  list.forEach(r => { const x = REMARKS_SAVED[remarkKey(r.reg_number, r.latest_oos_date)]; if (x && x.updated_at && (!best || x.updated_at > best.updated_at)) best = x; });
+  return best;
+}
+function deptPivot(oos, field, rowDefs, firstHead, withMeta) {
   const hubs = hubsByTotal(oos, r => r.hub_name);
   const grand = oos.length;
   const stats = list => { const ages = list.map(r => Number(r.oos_age)).filter(a => !isNaN(a)); return { avg: ages.length ? (ages.reduce((a, b) => a + b, 0) / ages.length).toFixed(1) : '—', old: list.filter(r => Number(r.oos_age) >= 8).length }; };
@@ -3233,7 +3240,15 @@ function deptPivot(oos, field, rowDefs, firstHead) {
   const all = stats(oos);
   html += '<tr class="tfoot"><td>Total</td>';
   hubs.forEach(h => html += clickCell(null, h, oos.filter(r => r.hub_name === h).length, false));
-  html += clickCell(null, null, grand, false) + `<td class="num">100%</td><td class="num">${all.avg}</td><td class="num">${all.old}</td></tr></tbody></table>`;
+  html += clickCell(null, null, grand, false) + `<td class="num">100%</td><td class="num">${all.avg}</td><td class="num">${all.old}</td></tr>`;
+  if (withMeta) {
+    const cs = 'font-size:11px;color:var(--muted,#64748b);white-space:nowrap;text-align:right';
+    const lat = hubs.map(h => deptLatest(oos.filter(r => r.hub_name === h))), latAll = deptLatest(oos);
+    const tail = '<td></td><td></td><td></td>';
+    html += `<tr><td style="font-size:12px">Last updated at</td>${lat.map(x => `<td style="${cs}">${x ? deptWhen(x.updated_at) : ''}</td>`).join('')}<td style="${cs}">${latAll ? deptWhen(latAll.updated_at) : ''}</td>${tail}</tr>`;
+    html += `<tr><td style="font-size:12px">Last updated by</td>${lat.map(x => `<td style="${cs}" title="${x ? deptEsc(x.updated_by || '') : ''}">${x ? deptEsc(deptWho(x.updated_by)) : ''}</td>`).join('')}<td style="${cs}" title="${latAll ? deptEsc(latAll.updated_by || '') : ''}">${latAll ? deptEsc(deptWho(latAll.updated_by)) : ''}</td>${tail}</tr>`;
+  }
+  html += '</tbody></table>';
   return html;
 }
 async function renderDeptSummary(oos) {
@@ -3251,7 +3266,7 @@ async function renderDeptSummary(oos) {
   }
   oos.forEach(r => { const ds = deptSubOf(REMARKS_SAVED[remarkKey(r.reg_number, r.latest_oos_date)]); r.dept_grp = ds[0]; r.dept_sub = ds[0] + ' › ' + ds[1]; });
   const depts = DEPT_ORDER.concat([DEPT_NONE]); [...new Set(oos.map(r => r.dept_grp))].forEach(d => { if (!depts.includes(d)) depts.push(d); });
-  w1.innerHTML = deptPivot(oos, 'dept_grp', depts.map(d => ({ key: d, label: deptEsc(d) })), 'Department');
+  w1.innerHTML = deptPivot(oos, 'dept_grp', depts.map(d => ({ key: d, label: deptEsc(d) })), 'Department', true);
   const subs = [];
   depts.forEach(d => {
     const order = subOrderFor(d); [...new Set(oos.filter(r => r.dept_grp === d).map(r => r.dept_sub.slice(d.length + 3)))].forEach(x => { if (!order.includes(x)) order.push(x); });
