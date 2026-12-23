@@ -2531,7 +2531,7 @@ function cityModelRows(summary, oosDetail, key, tblId, totalKey, totalVal) {
 
 function renderCityTable(summary, oosDetail)  {
   // one city picked in the filter -> the city table would be a single row, so break it down by hub instead,
-  // keeping only hubs that had at least one bike outflow in the last 30 days
+  // keeping only hubs that currently have at least one OOS bike
   const city = document.getElementById('f-city').value;
   const byHub = !!city;
   const t = document.getElementById('city-tbl-title'), f = document.getElementById('city-tbl-first'), sub = document.getElementById('city-tbl-sub');
@@ -2539,14 +2539,10 @@ function renderCityTable(summary, oosDetail)  {
   if (f) f.textContent = byHub ? 'Hub' : 'City';
   if (sub) sub.textContent = '';
   if (!byHub) { cityModelRows(summary, oosDetail, 'city', 'tbl-city'); return; }
-  const cutoff = new Date(todayISTDate()); cutoff.setDate(cutoff.getDate() - 30);
-  const cutStr = cutoff.toISOString().slice(0, 10);
-  const active = new Set();
-  (DAILY_FLOW || []).forEach(r => { if (r.hub_name && r.city === city && r.data_date >= cutStr && (r.outflow_total || 0) > 0) active.add(r.hub_name); });
-  if (!active.size) { cityModelRows(summary, oosDetail, 'hub_name', 'tbl-city', 'city', city); return; }   // flow data not available: show every hub rather than hide data
+  const active = new Set(oosDetail.filter(r => r.hub_name).map(r => r.hub_name));
   const keep = r => active.has(r.hub_name);
   const hidden = new Set(summary.filter(r => r.hub_name && !active.has(r.hub_name)).map(r => r.hub_name)).size;
-  if (sub) sub.textContent = 'hubs with an outflow in the last 30 days' + (hidden ? ' · ' + hidden + ' hubs without one hidden' : '');
+  if (sub) sub.textContent = 'hubs with at least one OOS bike' + (hidden ? ' · ' + hidden + ' hubs with none hidden' : '');
   cityModelRows(summary.filter(keep), oosDetail.filter(keep), 'hub_name', 'tbl-city', '__none__', null);
 }
 function renderModelTable(summary, oosDetail) { cityModelRows(summary, oosDetail, 'model_name', 'tbl-model'); }
