@@ -644,7 +644,7 @@ body { overflow:auto!important; }
   <!-- City + Model breakdown -->
   <div class="grid-2">
     <div class="card">
-      <div class="card-hd"><h2 id="city-tbl-title">OOS by City</h2></div>
+      <div class="card-hd"><h2 id="city-tbl-title">OOS by City</h2><span class="sub" id="city-tbl-sub"></span></div>
       <div class="tbl"><table id="tbl-city">
         <thead><tr><th id="city-tbl-first">City</th><th class="num">Total Bikes</th><th class="num">OOS Bikes</th><th class="num">OOS %</th><th class="num">PDI Bikes</th><th class="num">RFD Bikes</th><th class="num">Plant Inspection</th><th class="num">Active Rental</th></tr></thead>
         <tbody><tr><td colspan="8" class="empty"><span class="spin"></span></td></tr></tbody>
@@ -2526,17 +2526,28 @@ function cityModelRows(summary, oosDetail, key, tblId, totalKey, totalVal) {
     `<td class="num num-click" onclick='openCityModelDrilldown(${TK},${TV},${JSON.stringify("plant_inspection")})'>${gpi.toLocaleString('en-IN')}</td>`+
     `<td class="num num-click" onclick='openCityModelDrilldown(${TK},${TV},${JSON.stringify("Active_rental")})'>${gact.toLocaleString('en-IN')}</td></tr>`;
   tbody.innerHTML = rows;
+  if (totalKey === '__none__') tbody.querySelectorAll('tr.tfoot td').forEach(td => { td.removeAttribute('onclick'); td.classList.remove('num-click'); });
 }
 
 function renderCityTable(summary, oosDetail)  {
-  // one city picked in the filter -> the city table would be a single row, so break it down by hub instead
+  // one city picked in the filter -> the city table would be a single row, so break it down by hub instead,
+  // keeping only hubs that had at least one bike outflow in the last 30 days
   const city = document.getElementById('f-city').value;
   const byHub = !!city;
-  const t = document.getElementById('city-tbl-title'), f = document.getElementById('city-tbl-first');
+  const t = document.getElementById('city-tbl-title'), f = document.getElementById('city-tbl-first'), sub = document.getElementById('city-tbl-sub');
   if (t) t.textContent = byHub ? 'OOS by Hub' : 'OOS by City';
   if (f) f.textContent = byHub ? 'Hub' : 'City';
-  if (byHub) cityModelRows(summary, oosDetail, 'hub_name', 'tbl-city', 'city', city);
-  else cityModelRows(summary, oosDetail, 'city', 'tbl-city');
+  if (sub) sub.textContent = '';
+  if (!byHub) { cityModelRows(summary, oosDetail, 'city', 'tbl-city'); return; }
+  const cutoff = new Date(todayISTDate()); cutoff.setDate(cutoff.getDate() - 30);
+  const cutStr = cutoff.toISOString().slice(0, 10);
+  const active = new Set();
+  (DAILY_FLOW || []).forEach(r => { if (r.hub_name && r.city === city && r.data_date >= cutStr && (r.outflow_total || 0) > 0) active.add(r.hub_name); });
+  if (!active.size) { cityModelRows(summary, oosDetail, 'hub_name', 'tbl-city', 'city', city); return; }   // flow data not available: show every hub rather than hide data
+  const keep = r => active.has(r.hub_name);
+  const hidden = new Set(summary.filter(r => r.hub_name && !active.has(r.hub_name)).map(r => r.hub_name)).size;
+  if (sub) sub.textContent = 'hubs with an outflow in the last 30 days' + (hidden ? ' · ' + hidden + ' hubs without one hidden' : '');
+  cityModelRows(summary.filter(keep), oosDetail.filter(keep), 'hub_name', 'tbl-city', '__none__', null);
 }
 function renderModelTable(summary, oosDetail) { cityModelRows(summary, oosDetail, 'model_name', 'tbl-model'); }
 
