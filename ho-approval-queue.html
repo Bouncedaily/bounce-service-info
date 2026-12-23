@@ -478,9 +478,9 @@ tr.row-flag:hover{background:#fee2e2}
 </div>
 
 <div id="hqtab-history" style="display:none">
-  <div class="psub">Type a registration number (even partial, e.g. "BLR") to see every part replaced on matching vehicles across all dates — or leave it blank and search by part name instead (this month by default; use the range menu or the From / To dates to go wider).</div>
+  <div class="psub">Type a registration number (even partial, e.g. "BLR"), a bike ID, a chassis number or a job card number to see every part replaced on the matching vehicle across all dates — or leave it blank and search by part name instead (this month by default; use the range menu or the From / To dates to go wider).</div>
   <div style="display:flex;gap:8px;align-items:center;margin:12px 0 16px;flex-wrap:wrap">
-    <input type="text" id="svc-reg-input" placeholder="e.g. BLRBD00001 or BLR" style="padding:9px 14px;border:1px solid var(--border,#e2e8f0);border-radius:8px;font-size:15px;width:220px;text-transform:uppercase;font-weight:600" oninput="onSvcSearchInput()" autofocus>
+    <input type="text" id="svc-reg-input" placeholder="Reg no., bike ID or job card no." title="Search by registration number (even partial), bike ID, chassis number, or job card number (e.g. 4942-2170510)" style="padding:9px 14px;border:1px solid var(--border,#e2e8f0);border-radius:8px;font-size:15px;width:260px;text-transform:uppercase;font-weight:600" oninput="onSvcSearchInput()" autofocus>
     <input type="text" id="svc-part-filter" placeholder="…or search by part name" style="padding:9px 14px;border:1px solid var(--border,#e2e8f0);border-radius:8px;font-size:13px;width:200px" oninput="onSvcSearchInput()">
     <span style="font-size:11px;color:var(--muted,#64748b)">From</span>
     <input type="date" id="svc-from-date" style="padding:7px 8px;border:1px solid var(--border,#e2e8f0);border-radius:8px;font-size:13px;font-family:inherit" onchange="svcRangeCustom();onSvcSearchInput()">
@@ -499,7 +499,7 @@ tr.row-flag:hover{background:#fee2e2}
   <div id="svc-mode-note" style="font-size:12px;margin-bottom:10px"></div>
   <div id="svc-vehicle-profile"></div>
   <div id="svc-kpis"></div>
-  <div id="svc-history-results"><div class="empty" style="padding:24px;color:var(--muted,#64748b)">Enter a vehicle registration number, or a part name, to search.</div></div>
+  <div id="svc-history-results"><div class="empty" style="padding:24px;color:var(--muted,#64748b)">Enter a registration number, bike ID or job card number, or a part name, to search.</div></div>
 </div>
 <div class="lightbox" id="lightbox" onclick="closeLightbox()"><img id="lightboxImg" src=""></div>
 <script>
@@ -2430,7 +2430,7 @@ function updateSvcModeNote(reg, part){
   if(reg.length >= 2 && part){
     el.innerHTML = '<span style="color:var(--muted,#64748b)">Showing parts matching "'+esc(part)+'" on vehicles matching "'+esc(reg)+'" — all dates (date/city/hub filters don\'t apply while a reg number is set).</span>';
   } else if(reg.length >= 2){
-    el.innerHTML = '<span style="color:var(--muted,#64748b)">Searching by registration number — date/city/hub filters don\'t apply in this mode.</span>';
+    el.innerHTML = '<span style="color:var(--muted,#64748b)">Searching by registration / bike ID / job card — date/city/hub filters don\'t apply in this mode.</span>';
   } else {
     el.textContent = '';
   }
@@ -2515,7 +2515,7 @@ async function loadServiceHistory(){
     SVC_TOTAL_COUNT = result.total_count || rows.length;
     SVC_REG = SVC_MODE==='reg' ? reg : '';
     if(!rows.length){
-      var noneMsg = SVC_MODE==='reg' ? 'No matches for reg <b>'+esc(reg)+'</b>'+(partQuery?' with part <b>"'+esc(partQuery)+'"</b>':'')+'.'
+      var noneMsg = SVC_MODE==='reg' ? 'No matches for <b>'+esc(reg)+'</b>'+(partQuery?' with part <b>"'+esc(partQuery)+'"</b>':'')+'.'
         : (partQuery || city || hub || cat) ? 'No matches'+(partQuery?' for <b>"'+esc(partQuery)+'"</b>':'')+(city?' in '+esc(city):'')+(hub?' / '+esc(hub):'')+' in this date range.'
         : 'No parts found in this date range.';
       box.innerHTML = '<div class="empty" style="padding:24px">'+noneMsg+'</div>';
