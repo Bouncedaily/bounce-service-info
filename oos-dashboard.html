@@ -644,9 +644,9 @@ body { overflow:auto!important; }
   <!-- City + Model breakdown -->
   <div class="grid-2">
     <div class="card">
-      <div class="card-hd"><h2>OOS by City</h2></div>
+      <div class="card-hd"><h2 id="city-tbl-title">OOS by City</h2></div>
       <div class="tbl"><table id="tbl-city">
-        <thead><tr><th>City</th><th class="num">Total Bikes</th><th class="num">OOS Bikes</th><th class="num">OOS %</th><th class="num">PDI Bikes</th><th class="num">RFD Bikes</th><th class="num">Plant Inspection</th><th class="num">Active Rental</th></tr></thead>
+        <thead><tr><th id="city-tbl-first">City</th><th class="num">Total Bikes</th><th class="num">OOS Bikes</th><th class="num">OOS %</th><th class="num">PDI Bikes</th><th class="num">RFD Bikes</th><th class="num">Plant Inspection</th><th class="num">Active Rental</th></tr></thead>
         <tbody><tr><td colspan="8" class="empty"><span class="spin"></span></td></tr></tbody>
       </table></div>
     </div>
@@ -2486,7 +2486,7 @@ function hubsByTotal(list, hubOf) {
   (list || []).forEach(function (r) { var h = hubOf(r); if (h) c[h] = (c[h] || 0) + 1; });
   return Object.keys(c).sort(function (a, b) { return (c[b] - c[a]) || (a < b ? -1 : a > b ? 1 : 0); });
 }
-function cityModelRows(summary, oosDetail, key, tblId) {
+function cityModelRows(summary, oosDetail, key, tblId, totalKey, totalVal) {
   CM_SUMMARY = summary;
   CM_OOS_BY_REG = {};
   oosDetail.forEach(r => { if (r.reg_number) CM_OOS_BY_REG[r.reg_number] = r; });
@@ -2495,6 +2495,7 @@ function cityModelRows(summary, oosDetail, key, tblId) {
   const tbody = document.querySelector('#' + tblId + ' tbody');
   if (!groups.length) { tbody.innerHTML = '<tr><td colspan="8" class="empty">No data</td></tr>'; return; }
   const K = JSON.stringify(key);
+  const TK = JSON.stringify(totalKey || key), TV = JSON.stringify(totalVal === undefined ? null : totalVal);
   let rows = '', gt = 0, go = 0, gpdi = 0, grfd = 0, gpi = 0, gact = 0;
   groups.forEach(g => {
     const t = summary.filter(r => r[key]===g).length;
@@ -2517,17 +2518,26 @@ function cityModelRows(summary, oosDetail, key, tblId) {
   });
   const tp = pct(go, gt);
   rows += `<tr class="tfoot"><td>Total</td>`+
-    `<td class="num num-click" onclick='openCityModelDrilldown(${K},null,null)'>${gt.toLocaleString('en-IN')}</td>`+
-    `<td class="num num-click" onclick='openCityModelDrilldown(${K},null,${JSON.stringify("OOS")})'>${go.toLocaleString('en-IN')}</td>`+
+    `<td class="num num-click" onclick='openCityModelDrilldown(${TK},${TV},null)'>${gt.toLocaleString('en-IN')}</td>`+
+    `<td class="num num-click" onclick='openCityModelDrilldown(${TK},${TV},${JSON.stringify("OOS")})'>${go.toLocaleString('en-IN')}</td>`+
     `<td class="pct ${pctClass(tp)}">${tp}</td>`+
-    `<td class="num num-click" onclick='openCityModelDrilldown(${K},null,${JSON.stringify("pdi")})'>${gpdi.toLocaleString('en-IN')}</td>`+
-    `<td class="num num-click" onclick='openCityModelDrilldown(${K},null,${JSON.stringify("RFD")})'>${grfd.toLocaleString('en-IN')}</td>`+
-    `<td class="num num-click" onclick='openCityModelDrilldown(${K},null,${JSON.stringify("plant_inspection")})'>${gpi.toLocaleString('en-IN')}</td>`+
-    `<td class="num num-click" onclick='openCityModelDrilldown(${K},null,${JSON.stringify("Active_rental")})'>${gact.toLocaleString('en-IN')}</td></tr>`;
+    `<td class="num num-click" onclick='openCityModelDrilldown(${TK},${TV},${JSON.stringify("pdi")})'>${gpdi.toLocaleString('en-IN')}</td>`+
+    `<td class="num num-click" onclick='openCityModelDrilldown(${TK},${TV},${JSON.stringify("RFD")})'>${grfd.toLocaleString('en-IN')}</td>`+
+    `<td class="num num-click" onclick='openCityModelDrilldown(${TK},${TV},${JSON.stringify("plant_inspection")})'>${gpi.toLocaleString('en-IN')}</td>`+
+    `<td class="num num-click" onclick='openCityModelDrilldown(${TK},${TV},${JSON.stringify("Active_rental")})'>${gact.toLocaleString('en-IN')}</td></tr>`;
   tbody.innerHTML = rows;
 }
 
-function renderCityTable(summary, oosDetail)  { cityModelRows(summary, oosDetail, 'city',       'tbl-city');  }
+function renderCityTable(summary, oosDetail)  {
+  // one city picked in the filter -> the city table would be a single row, so break it down by hub instead
+  const city = document.getElementById('f-city').value;
+  const byHub = !!city;
+  const t = document.getElementById('city-tbl-title'), f = document.getElementById('city-tbl-first');
+  if (t) t.textContent = byHub ? 'OOS by Hub' : 'OOS by City';
+  if (f) f.textContent = byHub ? 'Hub' : 'City';
+  if (byHub) cityModelRows(summary, oosDetail, 'hub_name', 'tbl-city', 'city', city);
+  else cityModelRows(summary, oosDetail, 'city', 'tbl-city');
+}
 function renderModelTable(summary, oosDetail) { cityModelRows(summary, oosDetail, 'model_name', 'tbl-model'); }
 
 let DD_CURRENT_ROWS = [];
