@@ -2918,7 +2918,7 @@ async function saveRow(btnEl, regNumber, oosSince) {
       return;
     }
     btnEl.textContent = 'Saved ✓';
-    REMARKS_SAVED[remarkKey(regNumber, oosSince)] = { remark_type: 'Other', remark_text: remarkText, department: department, po_number_category: payload.po_number_category };
+    REMARKS_SAVED[remarkKey(regNumber, oosSince)] = { remark_type: 'Other', remark_text: remarkText, department: department, po_number_category: payload.po_number_category, updated_at: payload.updated_at, updated_by: payload.updated_by };
     if (LAST_OOS_DETAIL && LAST_OOS_DETAIL.length) renderDeptSummary(LAST_OOS_DETAIL);   // keep the Department / Sub-category summaries in step
     btnEl.style.background = 'var(--green,#16a34a)';
     setTimeout(() => { btnEl.disabled = false; btnEl.textContent = originalLabel; btnEl.style.background = 'var(--red,#dc2626)'; }, 1500);
@@ -3083,6 +3083,8 @@ function ddFleetCols(status) {
     add('Department', false, function (r) { return r.status === 'OOS' ? renderDeptCell(r.reg_number, r.latest_oos_date) : '<td></td>'; }, function (r) { var c = cached(r); return c ? (c.department || '') : ''; });
     add('PO Number / Category', false, function (r) { return r.status === 'OOS' ? renderPoCategoryCell(r.reg_number, r.latest_oos_date) : '<td></td>'; }, function (r) { var c = cached(r); return c ? (c.po_number_category || '') : ''; });
     add('Remarks', false, function (r) { return r.status === 'OOS' ? renderRemarkCell(r.reg_number, r.latest_oos_date) : '<td></td>'; }, function (r) { var c = cached(r); return c ? (c.remark_type === 'Other' ? c.remark_text : c.remark_type) : ''; });
+    add('Last updated at', false, function (r) { var v = r.status === 'OOS' ? ddUpdAt(r.reg_number, r.latest_oos_date) : ''; return '<td style="white-space:nowrap;font-size:12px">' + (v ? ddEsc(v) : '\u2014') + '</td>'; }, function (r) { return r.status === 'OOS' ? ddUpdAt(r.reg_number, r.latest_oos_date) : ''; });
+    add('Updated by', false, function (r) { var v = r.status === 'OOS' ? ddUpdBy(r.reg_number, r.latest_oos_date) : ''; return '<td style="white-space:nowrap;font-size:12px">' + (v ? ddEsc(v) : '\u2014') + '</td>'; }, function (r) { return r.status === 'OOS' ? ddUpdBy(r.reg_number, r.latest_oos_date) : ''; });
     add('Action', false, function (r) { return r.status === 'OOS' ? `<td><button type="button" class="row-save-btn" onclick='saveRow(this, ${JSON.stringify(r.reg_number)}, ${JSON.stringify(r.latest_oos_date || '')})' style="padding:4px 12px;background:var(--red,#dc2626);color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer">Save</button></td>` : '<td></td>'; }, null);
   }
   return cols;
@@ -3101,9 +3103,12 @@ function exportFleetDrilldownCSV() {
   downloadCSV('fleet_drilldown_' + DD_CURRENT_TITLE.replace(/[^\w]+/g, '_') + '.csv', cols.map(function (c) { return c.h; }),
     DD_CURRENT_ROWS.map(function (r) { return cols.map(function (c) { var v = c.csv(r); return v == null ? '' : v; }); }));
 }
+function ddUpd(reg, since) { return REMARKS_SAVED[remarkKey(reg, since)] || null; }
+function ddUpdAt(reg, since) { const x = ddUpd(reg, since); return x && x.updated_at ? deptWhen(x.updated_at) : ''; }
+function ddUpdBy(reg, since) { const x = ddUpd(reg, since); return x && x.updated_by ? deptWho(x.updated_by) : ''; }
 function renderDDTable(rows) {
   if (DD_STATUS !== 'OOS') { renderFleetDDTable(rows); return; }
-  let html = '<thead><tr><th>Reg No</th><th>Hub</th><th>City</th><th>Model</th><th>Status</th><th>Repair Category</th><th class="num">Days OOS</th><th class="num">Est. Labour Hrs</th><th>Since</th><th>Department</th><th>PO Number / Category</th><th>Remarks</th><th>Action</th></tr></thead><tbody>';
+  let html = '<thead><tr><th>Reg No</th><th>Hub</th><th>City</th><th>Model</th><th>Status</th><th>Repair Category</th><th class="num">Days OOS</th><th class="num">Est. Labour Hrs</th><th>Since</th><th>Department</th><th>PO Number / Category</th><th>Remarks</th><th>Last updated at</th><th>Updated by</th><th>Action</th></tr></thead><tbody>';
   rows.forEach(r => {
     const ageCls = (r.oos_age || 0) > 7 ? 'num dd-age-high' : 'num';
     const since = r.latest_oos_date ? fmtDateTimeIst(r.latest_oos_date) : '—';
@@ -3121,6 +3126,8 @@ function renderDDTable(rows) {
       ${renderDeptCell(r.reg_number, r.latest_oos_date)}
       ${renderPoCategoryCell(r.reg_number, r.latest_oos_date)}
       ${renderRemarkCell(r.reg_number, r.latest_oos_date)}
+      <td style="white-space:nowrap;font-size:12px" title="${ddEsc((ddUpd(r.reg_number, r.latest_oos_date) || {}).updated_by || '')}">${ddEsc(ddUpdAt(r.reg_number, r.latest_oos_date)) || '—'}</td>
+      <td style="white-space:nowrap;font-size:12px" title="${ddEsc((ddUpd(r.reg_number, r.latest_oos_date) || {}).updated_by || '')}">${ddEsc(ddUpdBy(r.reg_number, r.latest_oos_date)) || '—'}</td>
       <td><button type="button" class="row-save-btn" onclick='saveRow(this, ${JSON.stringify(r.reg_number)}, ${JSON.stringify(r.latest_oos_date || '')})' style="padding:4px 12px;background:var(--red,#dc2626);color:#fff;border:none;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer">Save</button></td>
     </tr>`;
   });
@@ -3146,7 +3153,7 @@ function exportDrilldownCSV() {
 function exportOOSDrilldownCSV() {
   if (DD_STATUS !== 'OOS' && DD_CURRENT_ROWS.length) { exportFleetDrilldownCSV(); return; }
   if (!DD_CURRENT_ROWS.length) return;
-  const header = ['Reg No', 'Hub', 'City', 'Model', 'Status', 'Repair Category', 'Days OOS', 'Est. Labour Hrs', 'Latest OOS Date', 'Department', 'PO Number / Category', 'Remark'];
+  const header = ['Reg No', 'Hub', 'City', 'Model', 'Status', 'Repair Category', 'Days OOS', 'Est. Labour Hrs', 'Latest OOS Date', 'Department', 'PO Number / Category', 'Remark', 'Last updated at', 'Updated by'];
   const rows = DD_CURRENT_ROWS.map(r => {
     const cached = REMARKS_CACHE[remarkKey(r.reg_number, r.latest_oos_date)];
     const remark = cached ? (cached.remark_type === 'Other' ? cached.remark_text : cached.remark_type) : '';
@@ -3156,7 +3163,7 @@ function exportOOSDrilldownCSV() {
     const status = r.status || (r.oos_age != null ? 'OOS' : '');
     return [
       r.reg_number, r.hub_name, r.city, r.model_name, status, r.repair_category,
-      r.oos_age, labourHrs != null ? Number(labourHrs).toFixed(1) : '', r.latest_oos_date ? fmtDateTimeIst(r.latest_oos_date) : '', department, poCategory, remark
+      r.oos_age, labourHrs != null ? Number(labourHrs).toFixed(1) : '', r.latest_oos_date ? fmtDateTimeIst(r.latest_oos_date) : '', department, poCategory, remark, ddUpdAt(r.reg_number, r.latest_oos_date), ddUpdBy(r.reg_number, r.latest_oos_date)
     ];
   });
   downloadCSV('oos_drilldown_' + DD_CURRENT_TITLE.replace(/[^\w]+/g, '_') + '.csv', header, rows);
