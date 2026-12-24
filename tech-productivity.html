@@ -137,7 +137,7 @@ async function load(){
   }catch(err){$('tb').innerHTML='<tr><td colspan="20" class="empty">Could not load: '+esc(err.message)+'</td></tr>';return}
   PER={s,e};
   if(!HUBS.length){ // first load: remember the full hub list for the filters
-    try{const all=await rpc('get_technician_scorecard',{p_start:addDays(s,-60),p_end:e,p_city:null,p_hub:null,p_type:null});HUBS=all.hubs}catch(x){HUBS=RAW.hubs}
+    try{HUBS=await rpc('get_tech_hubs',{})}catch(x){HUBS=RAW.hubs}
     const cities=[...new Set(HUBS.map(h=>h.city))].sort();$('city').innerHTML='<option value="">All cities</option>'+cities.map(c=>`<option>${esc(c)}</option>`).join('');fillHubs();
   }
   $('sub').textContent=`${s} to ${e} ·${$('typ').value?' '+$('typ').value+' only ·':''} lifecycle feed from ${RAW.feed_from||'–'} · refreshed ${RAW.feed_synced||'–'} IST`;
