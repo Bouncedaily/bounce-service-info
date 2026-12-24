@@ -43,7 +43,7 @@ table{width:100%;border-collapse:collapse}
 th,td{padding:7px 9px;text-align:center;border-bottom:1px solid var(--border);white-space:nowrap;font-size:12.5px}
 th{background:#eef2f7;color:var(--text2);font-size:10px;text-transform:uppercase;letter-spacing:.03em;position:sticky;top:0;cursor:pointer;user-select:none}
 th:hover{background:#e2e8f2}td.l,th.l{text-align:left}
-tbody tr:hover td{background:#eef4ff}tr.row{cursor:pointer}
+tbody tr:hover td{background:#eef4ff}tr.hrow{cursor:pointer}tr.row{cursor:pointer}
 .rk{color:var(--muted2);font-weight:700}
 .hi{color:var(--green);font-weight:700}.lo{color:var(--red);font-weight:700}.mid{color:var(--amber);font-weight:600}
 .sub{display:block;font-size:10.5px;color:var(--muted2);font-weight:400}
@@ -62,11 +62,20 @@ tbody tr:hover td{background:#eef4ff}tr.row{cursor:pointer}
 #modal .tw{max-height:none;flex:1}.x{background:none;border:none;font-size:20px;line-height:1}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:8px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
 table.fewcols .mc{display:none}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.kv{font-size:28px}
+table.simple th,table.simple td{padding:12px 12px;font-size:13px}
+table.simple th{font-size:10.5px;background:#f8fafc}
+table.simple td.l{text-align:left}
+.tn{font-weight:700;font-size:13.5px}.th2{display:block;font-size:11.5px;color:var(--muted);font-weight:400;margin-top:1px}
+.hb{display:flex;align-items:center;gap:8px;justify-content:center}.hb i{display:block;width:70px;height:7px;background:#e2e8f0;border-radius:4px;position:relative;overflow:hidden}.hb i b{position:absolute;inset:0 auto 0 0;border-radius:4px}
+.sp{display:inline-block;padding:3px 10px;border-radius:12px;font-size:11.5px;font-weight:700}
+.card .hd .seg button{padding:6px 14px}
 </style><script src="bounce-loader.js?v=7" defer></script>
 </head><body><div class="wrap">
 <h1>Technician Productivity</h1>
 <div class="psub" id="feedwarn" style="display:none;color:#b45309;font-weight:600"></div>
-<div class="psub" id="sub">Throughput, speed and quality of every technician — and where the repair time goes.</div>
+<div class="psub" id="sub">How many job cards each technician closes, how fast, and how often HO sends them back.</div>
 
 <div class="bar">
   <div class="f"><label>Period</label><div class="seg" id="seg"><button data-d="1" class="on" onclick="quick(1)">Yesterday</button><button data-d="7" onclick="quick(7)">7 days</button><button data-d="14" onclick="quick(14)">14 days</button><button data-d="30" onclick="quick(30)">30 days</button></div></div>
@@ -76,30 +85,24 @@ table.fewcols .mc{display:none}
   <div class="f"><label>Hub</label><select id="hub" onchange="load()"><option value="">All hubs</option></select></div>
   <div class="f"><label>Submission type</label><select id="typ" onchange="load()"><option value="">All types</option><option>Intrip</option><option>Submission</option><option>Manual</option></select></div>
   <div class="f"><label>Search technician</label><input id="q" placeholder="Name…" oninput="render()" style="width:160px"></div>
-  <div class="f"><label>&nbsp;</label><button id="morebtn" onclick="toggleMore()">More columns</button></div>
+  <div class="f"><label>&nbsp;</label><button id="morebtn" onclick="toggleMore()">Detailed view</button></div>
   <div class="f"><label>&nbsp;</label><button onclick="csv()"><i class="ti ti-download"></i> CSV</button></div>
 </div>
 
 <div class="ins" id="ins" style="display:none"></div>
 <div class="kpis" id="kpis"></div>
-<div class="kpis kpis2" id="kpis2"></div>
-
-<div class="grid2">
-  <div class="card"><div class="hd">Where the time goes <small>median minutes per stage, by hub; the bars add up each stage's median, which is not the same as the median time to close (that is longer because long waits hit different cards). Click a hub to see its job cards.</small></div><div class="bd"><div style="position:relative;height:290px"><canvas id="chStage"></canvas></div>
-    <div class="legend"><span><i style="background:#64748b"></i>Waiting for assignment</span><span><i style="background:#2563eb"></i>Inspection</span><span><i style="background:#7c3aed"></i>HO approval</span><span><i style="background:#d97706"></i>Repair</span><span><i style="background:#16a34a"></i>FIQC</span></div></div></div>
-  <div class="card"><div class="hd">Open right now <small id="opensub"></small></div><div class="bd"><div class="pipe" id="pipe"></div><div class="legend"><span><i style="background:#93c5fd"></i>Open under 24 h</span><span><i style="background:#f87171"></i>Open over 24 h</span></div></div></div>
-</div>
-
-<div class="grid2b">
-  <div class="card"><div class="hd">Speed vs quality <small>each dot is a technician · size = job cards</small></div><div class="bd"><div style="position:relative;height:330px"><canvas id="chQ"></canvas></div>
-    <div class="legend"><span><i style="background:#16a34a"></i>Star: fast and clean</span><span><i style="background:#d97706"></i>Fast, check quality</span><span><i style="background:#2563eb"></i>Careful but slow</span><span><i style="background:#dc2626"></i>Needs support</span><span><i style="background:#94a3b8"></i>On track</span><span><i style="background:#cbd5e1"></i>Too few HO jobs (under 5, so the % is shaky)</span></div><div class="note" id="qnote"></div></div></div>
-  <div class="card"><div class="hd">Job cards closed per day <small>and technicians working</small></div><div class="bd"><div style="position:relative;height:330px"><canvas id="chD"></canvas></div><div class="empty" id="chDmsg" style="display:none">Pick a range of 2 days or more to see the daily trend.</div></div></div>
-</div>
 
 <div class="card">
   <div class="hd"><div class="seg" id="tabs"><button class="on" data-t="tech" onclick="tab('tech')">Technicians</button><button data-t="hub" onclick="tab('hub')">Hubs</button><button data-t="stuck" onclick="tab('stuck')">Stuck job cards</button></div><small id="tabnote">Click a technician to see their job cards · click a header to sort</small></div>
   <div class="tw"><table><thead><tr id="th"></tr></thead><tbody id="tb"></tbody></table></div>
   <div class="note" id="note"></div>
+</div>
+
+<div class="grid2b">
+  <div class="card"><div class="hd">Where the time goes <small>median minutes per stage, by hub; the bars add up each stage's median, which is not the same as the median time to close (that is longer because long waits hit different cards). Click a hub to see its job cards.</small></div><div class="bd"><div style="position:relative;height:290px"><canvas id="chStage"></canvas></div>
+    <div class="legend"><span><i style="background:#64748b"></i>Waiting for assignment</span><span><i style="background:#2563eb"></i>Inspection</span><span><i style="background:#7c3aed"></i>HO approval</span><span><i style="background:#d97706"></i>Repair</span><span><i style="background:#16a34a"></i>FIQC</span></div></div></div>
+  <div class="card"><div class="hd">Speed vs quality <small>each dot is a technician · size = job cards</small></div><div class="bd"><div style="position:relative;height:330px"><canvas id="chQ"></canvas></div>
+    <div class="legend"><span><i style="background:#16a34a"></i>Fast and clean</span><span><i style="background:#d97706"></i>Fast, check quality</span><span><i style="background:#2563eb"></i>Careful but slow</span><span><i style="background:#dc2626"></i>Needs support</span><span><i style="background:#94a3b8"></i>On track</span><span><i style="background:#cbd5e1"></i>Not enough data (under 5 HO jobs, so the % is shaky)</span></div><div class="note" id="qnote"></div></div></div>
 </div>
 </div>
 
@@ -146,7 +149,7 @@ async function load(){
 }
 function rows(){
   const q=$('q').value.trim().toLowerCase();
-  return RAW.rows.filter(r=>(!q||r.tech.toLowerCase().includes(q))).map(r=>({...r,closure_days:r.active_days,active_days:(+r.idle_days||0),jpd:(+r.idle_days)?(+r.stage_jcs||0)/(+r.idle_days):0,
+  return RAW.rows.filter(r=>(!q||r.tech.toLowerCase().includes(q))).map(r=>({...r,closure_days:r.active_days,active_days:(+r.idle_days||0),jpd:(+r.idle_days)?(+r.stage_jcs||0)/(+r.idle_days):0,hpd:(+r.idle_days)?(+r.busy_hrs||0)/(+r.idle_days):null,
     cbp:pct(r.comebacks,r.rr_matured),rejp:pct(r.ho_rej,r.ho_cycles),fpp:pct(r.first_pass,r.ho_jcs),sbp:pct(r.jcs_sentback,r.ho_jcs),fqf:r.fiqc_fails,lpct:(+r.repair_m_hrs>0)?(+r.prod_hrs)/(+r.repair_m_hrs)*100:null}));
 }
 function signals(R){
@@ -159,7 +162,7 @@ function signals(R){
   });
   return {mj,ms};
 }
-const SIG={star:['Star','sg-star'],fast:['Fast, check quality','sg-fast'],care:['Careful but slow','sg-care'],help:['Needs support','sg-help'],ok:['On track','sg-ok'],few:['Too few HO jobs','sg-ok']};
+const SIG={star:['Fast and clean','sg-star'],fast:['Fast, check quality','sg-fast'],care:['Careful but slow','sg-care'],help:['Needs support','sg-help'],ok:['On track','sg-ok'],few:['Not enough data','sg-ok']};
 const SIGCOL={few:'#cbd5e1',star:'#16a34a',fast:'#d97706',care:'#2563eb',help:'#dc2626',ok:'#94a3b8'};
 function delta(cur,prev,lowGood,unit,dec){
   if(prev==null||cur==null||!OV.cmp_ok)return '<div class="kd n">no earlier period to compare</div>';
@@ -183,21 +186,14 @@ function render(){
   const hpd=sumD?sumH/sumD:null;
   const mp=nT?Math.round(met/nT*100):null;
   $('kpis').innerHTML=
-    K(nT.toLocaleString(),'Technicians','<div class="kd n">with at least 1 job card closed</div>')+
-    K((n.jcs||0).toLocaleString(),'Job cards closed',delta(n.jcs,p.jcs,false,'',0))+
-    K(sumD?(sumS/sumD).toFixed(1):'–','Job cards per technician per day','<div class="kd n">job cards with stage data ÷ active days, as in the table</div>')+
-    K(hpd==null?'–':hpd.toFixed(1),'Productive hrs per technician per day',`<div class="kd n">median technician ${(()=>{const m=med(TL.filter(t=>t.days).map(t=>t.hrs/t.days));return m==null?'–':m.toFixed(1)})()} · highest ${(()=>{const m=Math.max(0,...TL.filter(t=>t.days).map(t=>t.hrs/t.days));return m.toFixed(1)})()}, out of a 9-hour day</div>`)+
-    K(mp==null?'–':mp+'%','Technicians meeting '+STD_HRS+' productive hrs',`<div class="kd ${mp!=null&&mp>=50?'g':'b'}">${met} of ${nT} technicians</div>`)+
-    K(mp==null?'–':(100-mp)+'%','Technicians below '+STD_HRS+' productive hrs',`<div class="kd ${mp!=null&&mp<50?'b':'n'}">${below} of ${nT} technicians</div>`);
-  $('kpis2').innerHTML=
-    K(sumD?(sumDms/sumD).toFixed(1):'–','DMS productive hrs per technician per day','<div class="kd n">labour hrs billed on job cards</div>')+
-    K(fmtMin(n.med_total),'Median time, created → closed (10 AM–10 PM only)',delta(n.med_total,p.med_total,true,'m',0))+
-    K(fp(n.over24_pct),'Closed after more than 24 h',delta(n.over24_pct,p.over24_pct,true,' pts',1))+
+    K((n.jcs||0).toLocaleString(),'Job cards closed',delta(n.jcs,p.jcs,false,'',0)||`<div class="kd n">by ${nT} technicians</div>`)+
+    K(sumD?(sumS/sumD).toFixed(1):'–','Job cards per technician per day','<div class="kd n">per day worked</div>')+
+    K(hpd==null?'–':hpd.toFixed(1),'Productive hrs per technician per day',`<div class="kd ${mp!=null&&mp>=50?'g':'b'}">${met} of ${nT} reach ${STD_HRS} hrs</div>`)+
+    K(fmtMin(n.med_total),'Median time to close (10 AM to 10 PM)',delta(n.med_total,p.med_total,true,'m',0))+
     K(fp(n.sentback_pct),'Sent back by HO',delta(n.sentback_pct,p.sentback_pct,true,' pts',1))+
-    K(n.fiqc_fails||0,'FIQC fails','<div class="kd n">in this period</div>')+
     K(openN.toLocaleString(),'Open now',`<div class="kd ${over24>openN*0.3?'b':'n'}">${over24} open over 24 h${nt?` · ${nt} unassigned`:''}</div>`);
   insights(R,n,ob,nt,over24,openN);
-  charts(R,mj,ms);pipe(ob,openN);
+  charts(R,mj,ms);
   tab(TAB,true);
 }
 function insights(R,n,ob,nt,over24,openN){
@@ -215,8 +211,9 @@ function insights(R,n,ob,nt,over24,openN){
   const stars=R.filter(r=>r.sig==='star').sort((a,b)=>b.jcs-a.jcs).slice(0,3);
   if(stars.length)out.push(`Strongest: ${stars.map(r=>`<b>${esc(r.tech)}</b> (${r.jpd.toFixed(1)}/day, ${r.sbp.toFixed(0)}% sent back)`).join(', ')} — fast and clean; good people to pair with the slower ones.`);
   if(n.over24_pct>20)out.push(`${fp(n.over24_pct)} of job cards take over 24 h to close. The median is ${fmtMin(n.med_total)}, so the average is being pulled up by a long tail of stuck cards, not by typical repairs.`);
-  $('ins').style.display=out.length?'block':'none';
-  $('ins').innerHTML='<h3>What needs attention</h3><ul>'+out.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+  const top=out.slice(0,3);
+  $('ins').style.display=top.length?'block':'none';
+  $('ins').innerHTML='<h3>What needs attention</h3><ul>'+top.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
 }
 let signals_ms=null;
 function charts(R,mj,ms){
@@ -237,16 +234,6 @@ function charts(R,mj,ms){
     scales:{x:{beginAtZero:true,grace:'8%',title:{display:true,text:'Job cards per active day  →  faster'}},y:{beginAtZero:true,title:{display:true,text:'Sent back by HO %  →  worse'}}},
     onClick:(e,els)=>{if(els.length){const t=ds[els[0].datasetIndex].data[els[0].index].t;drill(t.tech,t.hub)}}}});
   $('qnote').textContent=(nq?nq+' technician'+(nq>1?'s':'')+' with no HO job cards are not shown. ':'')+'Dots are nudged slightly apart so they do not hide each other; hover for the exact values.';
-  const d=RAW.daily||[];
-  $('chDmsg')&&($('chDmsg').style.display=d.length<2?'block':'none');
-  if(d.length>=2)CH.d=new Chart($('chD'),{type:'bar',data:{labels:d.map(x=>x.date.slice(5)),datasets:[{label:'Job cards',data:d.map(x=>x.jcs),backgroundColor:'#2563eb',yAxisID:'y'},{type:'line',label:'Technicians working',data:d.map(x=>x.techs),borderColor:'#dc2626',backgroundColor:'#dc2626',pointRadius:2,yAxisID:'y1'}]},
-    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},scales:{y:{beginAtZero:true,grace:'10%',title:{display:true,text:'Job cards'}},y1:{beginAtZero:true,grace:'10%',position:'right',grid:{display:false},title:{display:true,text:'Technicians'}}}}});
-}
-function pipe(ob,openN){
-  const mx=Math.max(1,...ob.map(x=>x.n));
-  const nm={inspection:'Inspection',repair:'Repair',fiqc:'FIQC',ho_approval:'HO approval'};
-  $('opensub').textContent=openN+' job cards in progress';
-  $('pipe').innerHTML=ob.length?ob.map(x=>`<div class="pr"><div class="nm">${esc(nm[x.stage]||x.stage)}</div><div class="tr"><div class="fl" style="width:${100*x.n/mx}%"></div><div class="fl2" style="width:${100*x.over24/mx}%"></div></div><div class="nu"><b>${x.n}</b> · ${x.over24} over 24 h${x.no_tech?`<br>${x.no_tech} unassigned`:''}</div></div>`).join(''):'<div class="empty">Nothing open.</div>';
 }
 const TCOLS=[
  {k:'tech',l:'Technician',left:1},{k:'hub',l:'Hub',left:1},
@@ -266,18 +253,35 @@ function tab(t,keep){
 }
 const MORE=['repair_m_hrs','active_days','avg_tat_min','med_repair','med_assign','fqf','cbp'];
 let SHOWMORE=false;
-function toggleMore(){SHOWMORE=!SHOWMORE;applyMore()}
+function toggleMore(){SHOWMORE=!SHOWMORE;SORT={k:'jcs',dir:-1};tab('tech',true)}
 function applyMore(){
   const tb=document.querySelector('.tw table');if(!tb)return;
-  const on=TAB==='tech'&&!SHOWMORE;tb.classList.toggle('fewcols',on);
-  $('morebtn').style.display=TAB==='tech'?'':'none';$('morebtn').textContent=SHOWMORE?'Fewer columns':'More columns';
+  const on=false;tb.classList.toggle('fewcols',on);tb.classList.toggle('simple',TAB==='tech'&&!SHOWMORE);
+  $('morebtn').style.display=TAB==='tech'?'':'none';$('morebtn').textContent=SHOWMORE?'Simple view':'Detailed view';
   const idx=TCOLS.map((c,i)=>MORE.includes(c.k)?i+1:-1).filter(i=>i>0);
   tb.querySelectorAll('tr').forEach(tr=>{const cs=tr.children;if(TAB!=='tech'||cs.length<TCOLS.length+1)return;idx.forEach(i=>cs[i].classList.add('mc'))});
 }
 function head(cols){$('th').innerHTML=(TAB==='tech'?'<th>#</th>':'')+cols.map(c=>`<th class="${c.left?'l':''}" onclick="sortBy('${c.k}')">${c.l}${SORT.k===c.k?(SORT.dir>0?' ▲':' ▼'):''}</th>`).join('')}
 function sorted(a){const s=SORT;return [...a].sort((x,y)=>{const u=x[s.k],v=y[s.k];if(typeof u==='string'||typeof v==='string')return s.dir*String(u||'').localeCompare(String(v||''));return s.dir*((u==null?-1e9:u)-(v==null?-1e9:v))})}
 function sortBy(k){SORT=SORT.k===k?{k,dir:-SORT.dir}:{k,dir:['tech','hub','city','typ','stage','reg','jc','sig'].includes(k)?1:-1};tab(TAB,true)}
+const SCOLS_T=[{k:'tech',l:'Technician',left:1},{k:'jcs',l:'Job cards'},{k:'jpd',l:'Per day'},{k:'hpd',l:'Productive hrs / day'},{k:'med_tat_min',l:'Median time'},{k:'sbp',l:'Sent back by HO'},{k:'open_jcs',l:'Open now'},{k:'sig',l:'Status',left:1}];
+function techSimple(){
+  const R=sorted(window._R);head(SCOLS_T);$('tabnote').textContent=R.length+' technicians · click one to see their job cards · click a header to sort';
+  const jm=med(R.map(r=>r.jpd)),tm=med(R.map(r=>r.med_tat_min));
+  const cl=(v,m,lowGood)=>{if(v==null||m==null||!m)return '';const r=v/m;if(lowGood)return r>1.3?'lo':r<0.75?'hi':'';return r>1.3?'hi':r<0.75?'lo':''};
+  $('tb').innerHTML=R.length?R.map((r,i)=>{
+    const h=r.hpd==null?null:r.hpd,pc=h==null?0:Math.min(100,h/STD_HRS*100),col=h==null?'#cbd5e1':h>=STD_HRS?'#16a34a':h>=STD_HRS*0.7?'#d97706':'#dc2626',sg=SIG[r.sig]||SIG.ok;
+    return `<tr class="row" onclick='drill(${JSON.stringify(r.tech).replace(/'/g,"&#39;")},${JSON.stringify(r.hub).replace(/'/g,"&#39;")})'>
+    <td class="rk">${i+1}</td><td class="l"><span class="tn">${esc(r.tech)}</span><span class="th2">${esc(r.hub)}</span></td>
+    <td><b>${r.jcs}</b></td><td class="${cl(r.jpd,jm,false)}">${r.jpd?r.jpd.toFixed(1):'–'}</td>
+    <td><div class="hb"><span>${h==null?'–':h.toFixed(1)}</span><i><b style="width:${pc}%;background:${col}"></b></i></div></td>
+    <td class="${cl(r.med_tat_min,tm,true)}">${fmtMin(r.med_tat_min)}</td>
+    <td class="${r.ho_jcs>=5?cl(r.sbp,signals_ms,true):''}">${fp(r.sbp)}<span class="sub">${r.jcs_sentback} of ${r.ho_jcs}</span></td>
+    <td>${r.open_jcs?r.open_jcs:'–'}</td><td class="l"><span class="sp ${sg[1]}">${sg[0]}</span></td></tr>`}).join(''):'<tr><td colspan="20" class="empty">No technicians match the filters.</td></tr>';
+  $('note').innerHTML='Productive hrs / day = inspection plus repair time inside the technician\'s 9-hour working window, bar shows progress to '+STD_HRS+' hrs. Status compares each technician with the group median on speed and HO send-backs (needs at least 5 job cards sent to HO). Green or red numbers are well above or below the group median. Use <b>Detailed view</b> for all columns.';
+}
 function techTable(){
+  if(!SHOWMORE)return techSimple();
   const R=sorted(window._R);head(TCOLS);$('tabnote').textContent=R.length+' technicians · click one to see their job cards';
   const jm=med(R.map(r=>r.jpd)),tm=med(R.map(r=>r.med_tat_min));
   const cl=(v,m,lowGood)=>{if(v==null||m==null||!m)return '';const r=v/m;if(lowGood)return r>1.3?'lo':r<0.75?'hi':'';return r>1.3?'hi':r<0.75?'lo':''};
@@ -291,8 +295,8 @@ function techTable(){
   $('note').innerHTML='Signal compares each technician with the group median (needs at least 5 job cards that went to HO): <b>Star</b> = above median speed and at or below median send-backs; <b>Fast, check quality</b> = above median speed but send-backs 25% above median; <b>Careful but slow</b> = below median speed with send-backs at or below median; technicians exactly on the median speed are <b>On track</b>; <b>Needs support</b> = slow and high send-backs. Productive hrs = inspection (when it took 1 h or less) + repair, placed on the day it happened, only inside his 9-hour working window (first job card assigned that day, rounded down to the half hour, plus 9 h), overlapping job cards counted once (a repair stage over 24 h is left out). Open cards now = cards assigned to the technician that are not closed yet, as of now and not limited to the period (Repair = in repair stage, Insp = still in inspection); their time is not counted in any of the hours, so a technician with many open cards can look less busy than he is. Active days = days with a job card in progress or closed that has stage times; job cards without stage times are left out of hours and days. Productive + non-productive + idle always add up to 9 h on each active day. Rows are per technician and hub; the top cards combine a technician working in two hubs. Repair hrs = repair stage clock time (a repair over 24 h is left out). DMS productive hrs and Repair hrs are not comparable like for like (billed labour is a standard time per job, repair hrs is the clock), so no ratio is shown. Non-productive hrs = time inside his working window when the technician had a job card waiting on HO approval, with no productive work at the same time (an approval wait over 24 h is left out). Idle hrs = time in the 9 h working window (first job card assigned that day, rounded down to the half hour, plus 9 h) when he had no job card in hand, meaning none that still needed work from him (a card leaves his hands when repair is done; after that it belongs to FIQC) (a card open for more than 24 h is treated as parked and not counted as in hand). Card in hand, not worked = time he held a card but was not inspecting, repairing or waiting on HO. Productive + non-productive + card in hand, not worked + idle = 9 h per active day; the time is placed on the day it happened, not the closing date. DMS productive hrs = labour hours billed on those job cards from the job card details (cards with no parts carry no labour time, so it can understate). Time = created → closed; average and median use the same closed job cards, so a few long-stuck cards pull the average well above the median. Technicians with fewer than 5 job cards sent to HO show "Too few HO jobs" instead of a signal. Comeback % stays blank until the technician has intrip job cards closed at least 7 days ago (the feed starts 26 Nov). Comeback = Intrip job card whose bike returned within 7 days, counted for cards closed at least 7 days ago. Source: job card lifecycle feed (in-house DMS hubs, from 26 Nov 2026).';
 }
 function hubTable(){
-  const H=sorted((OV.hub_stages||[]));head(HCOLS);$('tabnote').textContent=H.length+' hubs';
-  $('tb').innerHTML=H.map(h=>`<tr><td class="l"><b>${esc(h.hub)}</b></td><td class="l">${esc(h.city)}</td><td>${h.techs}</td><td>${h.jcs}</td><td>${h.per_tech_day==null?'–':(+h.per_tech_day).toFixed(1)}</td><td><b>${fmtMin(h.med_total)}</b></td><td>${fmtMin(h.assign)}</td><td>${fmtMin(h.inspect)}</td><td>${fmtMin(h.ho)}</td><td>${fmtMin(h.repair)}</td><td>${fmtMin(h.fiqc)}</td><td class="${h.over24_pct>25?'lo':''}">${fp(h.over24_pct==null?null:+h.over24_pct)}</td><td>${fp(h.sentback_pct==null?null:+h.sentback_pct)}</td></tr>`).join('')||'<tr><td colspan="20" class="empty">No data.</td></tr>';
+  const H=sorted((OV.hub_stages||[]));head(HCOLS);$('tabnote').textContent=H.length+' hubs · click a hub to see its job cards';
+  $('tb').innerHTML=H.map(h=>`<tr class="hrow" onclick='hubRaw(${JSON.stringify(h.hub).replace(/'/g,"&#39;")})'><td class="l"><b>${esc(h.hub)}</b></td><td class="l">${esc(h.city)}</td><td>${h.techs}</td><td>${h.jcs}</td><td>${h.per_tech_day==null?'–':(+h.per_tech_day).toFixed(1)}</td><td><b>${fmtMin(h.med_total)}</b></td><td>${fmtMin(h.assign)}</td><td>${fmtMin(h.inspect)}</td><td>${fmtMin(h.ho)}</td><td>${fmtMin(h.repair)}</td><td>${fmtMin(h.fiqc)}</td><td class="${h.over24_pct>25?'lo':''}">${fp(h.over24_pct==null?null:+h.over24_pct)}</td><td>${fp(h.sentback_pct==null?null:+h.sentback_pct)}</td></tr>`).join('')||'<tr><td colspan="20" class="empty">No data.</td></tr>';
   $('note').textContent='Stage columns are medians in minutes; they will not add exactly to the median total. Per tech per day = job cards ÷ technicians ÷ days worked.';
 }
 function stuckTable(){
