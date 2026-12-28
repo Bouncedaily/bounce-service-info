@@ -1333,7 +1333,7 @@ function setMslMode(m) {
   const se = document.getElementById('search'); if (se && se.closest('.fg')) se.closest('.fg').style.display = m === 'hub' ? '' : 'none';
   load();
 }
-function mtSt(r) { const s = (r.status || '').toLowerCase(); return s.includes('short') ? 'short' : s.includes('excess') ? 'ex' : s.includes('ok') ? 'ok' : (s.trim() ? 'other' : 'nc'); }
+function mtSt(r) { const s = (r.status || '').toLowerCase(); return s.includes('short') ? 'short' : s.includes('excess') ? ((+r.msl_qty || 0) > 0 ? 'ex' : 'nomsl') : s.includes('ok') ? 'ok' : (s.trim() ? 'other' : 'nc'); }
 function mtFsn(r) { const f = (fsnOf(r) || {}).fsn; return f ? f : 'Not in FMS list'; }
 function mtCat(r) { return (fsnOf(r) || {}).category || 'Unmapped'; }
 function mtNum(n, label, pred, cls, src) {
@@ -1342,19 +1342,19 @@ function mtNum(n, label, pred, cls, src) {
   return `<button type="button" class="mt-n ${cls || ''}" data-mt="${MT_CELLS.length - 1}" title="Show these ${n} lines">${n.toLocaleString('en-IN')}</button>`;
 }
 function mtPct(rows) {
-  const counted = rows.filter(r => mtSt(r) !== 'nc').length;
+  const counted = rows.filter(r => !['nc', 'nomsl'].includes(mtSt(r))).length;   // 28 Dec 2026: lines with no MSL are not part of fulfilment (same base as the top KPI)
   if (!counted) return '<span class="mt-muted">—</span>';
   const p = Math.round(rows.filter(r => ['ok', 'ex'].includes(mtSt(r))).length / counted * 100);
   return `<span style="font-size:12px;color:${p >= 80 ? '#15803d' : p < 75 ? '#b91c1c' : 'inherit'}">${p}%</span>`;
 }
 function mtSummaryTable(title, dimLabel, keys, keyOf, withHubs) {
-  const cols = [['lines', 'Total SKUs'], ['ok', 'Match'], ['ex', 'Excess'], ['short', 'Short'], ['nc', 'Not counted']];
+  const cols = [['lines', 'Total SKUs'], ['ok', 'Match'], ['ex', 'Excess'], ['short', 'Short'], ['nomsl', 'No MSL'], ['nc', 'Not counted']];
   const line = (label, rows, total) => {
     const by = m => m === 'lines' ? rows : rows.filter(r => mtSt(r) === m);
     const hubsN = new Set(rows.map(r => r.hub_name)).size;
     return `<tr class="${total ? 'mt-total' : ''}"><td>${label}</td>${withHubs ? `<td>${hubsN}</td>` : ''}${cols.map(([m, h]) => {
       const set = by(m);
-      return `<td>${mtNum(set.length, `${label} · ${h}`, r => (total || keyOf(r) === label) && (m === 'lines' || mtSt(r) === m), m === 'short' ? 'mt-short' : m === 'nc' ? 'mt-muted' : '')}</td>`;
+      return `<td>${mtNum(set.length, `${label} · ${h}`, r => (total || keyOf(r) === label) && (m === 'lines' || mtSt(r) === m), m === 'short' ? 'mt-short' : (m === 'nc' || m === 'nomsl') ? 'mt-muted' : '')}</td>`;
     }).join('')}<td>${mtPct(rows)}</td></tr>`;
   };
   const body = keys.filter(k => MT_ROWS.some(r => keyOf(r) === k)).map(k => line(k, MT_ROWS.filter(r => keyOf(r) === k), false)).join('') + line('Total', MT_ROWS, true);
@@ -1754,7 +1754,7 @@ async function renderInsights() {
     return !!(g && st && (st.closing_stock || 0) >= g.units); };
   const byCityPart = {};
   rows.forEach(r => { const k = mtCity(r.hub_name) + '|' + r.part_number; const g = byCityPart[k] || (byCityPart[k] = { name: r.part_name, short: [], extra: [] });
-    if (mtSt(r) === 'short' && !rpdcCanCover(r)) g.short.push(r); else if (mtSt(r) === 'ex' && (r.closing_stock || 0) - (r.msl_qty || 0) >= 2) g.extra.push(r); });
+    if (mtSt(r) === 'short' && !rpdcCanCover(r)) g.short.push(r); else if (['ex', 'nomsl'].includes(mtSt(r)) && (r.closing_stock || 0) - (r.msl_qty || 0) >= 2) g.extra.push(r); });
   const transfer = Object.values(byCityPart).filter(g => g.short.length && g.extra.length);
   // Build the plan: per city + part, the giver with the most spare serves the hub that needs the most first.
   // A giver only sends what is above its own MSL; a receiver gets what it needs to reach MSL.
@@ -1810,7 +1810,7 @@ async function renderInsights() {
 
   // 4) hubs well below the network average
   const hubSet = [...new Set(rows.map(r => r.hub_name))];
-  const counted = rows.filter(r => mtSt(r) !== 'nc'), avg = counted.length ? Math.round(counted.filter(r => ['ok', 'ex'].includes(mtSt(r))).length / counted.length * 100) : 0;
+  const counted = rows.filter(r => !['nc', 'nomsl'].includes(mtSt(r))), avg = counted.length ? Math.round(counted.filter(r => ['ok', 'ex'].includes(mtSt(r))).length / counted.length * 100) : 0;
   const hubPct = hubSet.map(h => { const c = counted.filter(r => r.hub_name === h); return { h, p: c.length ? Math.round(c.filter(r => ['ok', 'ex'].includes(mtSt(r))).length / c.length * 100) : 100 }; });
   const weak = hubPct.filter(x => x.p < 75).sort((a, b) => a.p - b.p);
   if (weak.length && hubSet.length > 1) add('amber', '▼', `${weak.length} hub${weak.length > 1 ? 's' : ''}`, `${weak.length > 1 ? 'are' : 'is'} below 75% fulfilment (network ${avg}%).`, weak.slice(0, 4).map(x => `${x.h} ${x.p}%`).join(' · ') + (weak.length > 4 ? ` · +${weak.length - 4} more` : ''), cta('Short lines at hubs below 75%', shortRows.filter(r => weak.some(x => x.h === r.hub_name)), 'Open these hubs'));
@@ -1820,7 +1820,7 @@ async function renderInsights() {
   if (staleHubs.length) add('amber', '⏱', `${staleHubs.length} hub${staleHubs.length > 1 ? 's' : ''}`, `${staleHubs.length > 1 ? 'haven\'t' : 'hasn\'t'} updated the MSL sheet in ${STALE_DAYS}+ days, so ${staleHubs.length > 1 ? 'their' : 'its'} numbers may be old.`, staleHubs.slice(0, 5).map(x => `${x.h} (${hubAgeLabel(x.h)})`).join(' · ') + (staleHubs.length > 5 ? ` · +${staleHubs.length - 5} more` : ''), cta('Lines at hubs with an old MSL sheet', rows.filter(r => staleHubs.some(x => x.h === r.hub_name)), 'See their lines'));
 
   // 5) lines holding 3x or more their MSL, fasteners not counted
-  const ex3 = rows.filter(r => mtSt(r) === 'ex' && (r.closing_stock || 0) >= 3 * Math.max(r.msl_qty || 0, 1) && catOfRow(r) !== 'Fastners');
+  const ex3 = rows.filter(r => ['ex', 'nomsl'].includes(mtSt(r)) && (r.closing_stock || 0) >= 3 * Math.max(r.msl_qty || 0, 1) && catOfRow(r) !== 'Fastners');
   if (ex3.length) {
     const parts = {}; ex3.forEach(r => { const p = parts[r.part_name] || (parts[r.part_name] = { msl: 0, st: 0, cat: catOfRow(r) }); p.msl += r.msl_qty || 0; p.st += r.closing_stock || 0; });
     const units = ex3.reduce((s, r) => s + (r.closing_stock || 0) - (r.msl_qty || 0), 0);
