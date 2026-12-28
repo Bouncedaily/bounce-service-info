@@ -524,6 +524,7 @@ body { overflow:auto!important; }
             </optgroup>
             <optgroup label="Mumbai">
             <option>Sakinaka</option>
+            <option>Kandivali</option>
             </optgroup>
           </select>
         </div>
@@ -1688,7 +1689,7 @@ async function loadHubMeta() {
   try {
     const r = await fetch(`${INFO_URL}/rest/v1/hub_msl_meta?select=hub_name,last_changed_at,last_synced_at,first_seen_at,live_stock,stock_synced_at,msl_snapshot_date`, { headers: { apikey: INFO_KEY, Authorization: 'Bearer ' + INFO_KEY } });
     const rows = r.ok ? await r.json() : [];
-    HUB_META = {}; rows.forEach(m => { if (m.hub_name !== 'Gurugram' && m.hub_name !== 'Kandivali') HUB_META[m.hub_name] = m; });
+    HUB_META = {}; rows.forEach(m => { if (m.hub_name !== 'Gurugram') HUB_META[m.hub_name] = m; });
   } catch (e) { HUB_META = {}; }
   return HUB_META;
 }
@@ -2111,7 +2112,7 @@ const CITY_HUBS = {
   'Bangalore': ['Banaswadi','Bellandur','Bilekahalli','Electronic City','Hebbal','Hoodi','HSR Layout','Indiranagar','RR Nagar','Yeshwanthpur'],
   'NCR':       ['Indirapuram','Okhla','Rohini'],
   'Hyderabad': ['Fathe nagar','Miyapur','Madhapur'],
-  'Mumbai':    ['Sakinaka'],
+  'Mumbai':    ['Sakinaka','Kandivali'],
 };
 
 function onCityChange() {
@@ -2278,7 +2279,7 @@ async function load() {
     const cityHubs = CITY_HUBS[city] || [];
     qs = `hub_name=in.(${cityHubs.map(h => encodeURIComponent(h)).join(',')})`;
   }
-  const url = `${INFO_URL}/rest/v1/hub_msl?${qs}${qs ? '&' : ''}hub_name=not.in.(Gurugram,Kandivali)&order=part_name.asc&limit=10000`;
+  const url = `${INFO_URL}/rest/v1/hub_msl?${qs}${qs ? '&' : ''}hub_name=neq.Gurugram&order=part_name.asc&limit=10000`;
   const res = await fetch(url, { headers: { 'apikey': INFO_KEY, 'Authorization': 'Bearer ' + INFO_KEY } });
   allData = mergeRefurb(applyGroups(await res.json()));
   await loadBlocked();
