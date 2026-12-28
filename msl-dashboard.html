@@ -1693,13 +1693,16 @@ async function loadHubMeta() {
   return HUB_META;
 }
 function hubAgeDays(h) {
-  const m = (HUB_META || {})[h]; if (!m || !m.last_changed_at) return null;
-  return Math.floor((Date.now() - new Date(m.last_changed_at).getTime()) / 86400000);
+  const m = (HUB_META || {})[h]; if (!m) return null;
+  // 28 Dec 2026: live-stock hubs don't depend on the sheet tab, so their age is the last live stock sync
+  const t = (m.live_stock && m.stock_synced_at) ? m.stock_synced_at : m.last_changed_at; if (!t) return null;
+  return Math.floor((Date.now() - new Date(t).getTime()) / 86400000);
 }
 // tracking started when the first sync with this feature ran, so "since" is a floor, not the exact date
 function hubAgeLabel(h) {
   const d = hubAgeDays(h); if (d == null) return '—';
-  const m = HUB_META[h], since = m.first_seen_at && Math.abs(new Date(m.first_seen_at) - new Date(m.last_changed_at)) < 3600000;
+  const m = HUB_META[h]; if (m.live_stock && m.stock_synced_at) return d === 0 ? 'Today' : d === 1 ? '1 day ago' : `${d} days ago`;
+  const since = m.first_seen_at && Math.abs(new Date(m.first_seen_at) - new Date(m.last_changed_at)) < 3600000;
   const txt = d === 0 ? 'Today' : d === 1 ? '1 day ago' : `${d} days ago`;
   return since && d > 0 ? `${d}+ days` : txt;
 }
@@ -1819,7 +1822,7 @@ async function renderInsights() {
 
   // 6) hubs whose MSL tab hasn't changed for a while (numbers may be stale)
   const staleHubs = [...new Set(rows.map(r => r.hub_name))].map(h => ({ h, d: hubAgeDays(h) })).filter(x => x.d != null && x.d >= STALE_DAYS).sort((a, b) => b.d - a.d);
-  if (staleHubs.length) add('amber', '⏱', `${staleHubs.length} hub${staleHubs.length > 1 ? 's' : ''}`, `${staleHubs.length > 1 ? 'haven\'t' : 'hasn\'t'} updated the MSL sheet in ${STALE_DAYS}+ days, so ${staleHubs.length > 1 ? 'their' : 'its'} numbers may be old.`, staleHubs.slice(0, 5).map(x => `${x.h} (${hubAgeLabel(x.h)})`).join(' · ') + (staleHubs.length > 5 ? ` · +${staleHubs.length - 5} more` : ''), cta('Lines at hubs with an old MSL sheet', rows.filter(r => staleHubs.some(x => x.h === r.hub_name)), 'See their lines'));
+  if (staleHubs.length) add('amber', '⏱', `${staleHubs.length} hub${staleHubs.length > 1 ? 's' : ''}`, `${staleHubs.length > 1 ? 'haven\'t' : 'hasn\'t'} updated the MSL sheet or live stock in ${STALE_DAYS}+ days, so ${staleHubs.length > 1 ? 'their' : 'its'} numbers may be old.`, staleHubs.slice(0, 5).map(x => `${x.h} (${hubAgeLabel(x.h)})`).join(' · ') + (staleHubs.length > 5 ? ` · +${staleHubs.length - 5} more` : ''), cta('Lines at hubs with an old MSL sheet', rows.filter(r => staleHubs.some(x => x.h === r.hub_name)), 'See their lines'));
 
   // 5) lines holding 3x or more their MSL, fasteners not counted
   const ex3 = rows.filter(r => mtSt(r) === 'ex' && (r.closing_stock || 0) >= 3 * Math.max(r.msl_qty || 0, 1) && catOfRow(r) !== 'Fastners');
