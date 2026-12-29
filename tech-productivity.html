@@ -149,7 +149,7 @@ async function load(){
 }
 function rows(){
   const q=$('q').value.trim().toLowerCase();
-  return RAW.rows.filter(r=>(!q||r.tech.toLowerCase().includes(q))).map(r=>({...r,closure_days:r.active_days,active_days:(+r.idle_days||0),jpd:(+r.idle_days)?(+r.stage_jcs||0)/(+r.idle_days):0,hpd:(+r.idle_days)?(+r.busy_hrs||0)/(+r.idle_days):null,
+  return RAW.rows.filter(r=>(!q||r.tech.toLowerCase().includes(q))).map(r=>({...r,closure_days:r.active_days,active_days:(+r.idle_days||0),jpd:(+r.idle_days)?(+r.stage_jcs||0)/(+r.idle_days):0,hpd:(+r.idle_days)?(+r.busy_hrs||0)/(+r.idle_days):null,lab:+r.prod_hrs||0,labpd:(+r.idle_days)?(+r.prod_hrs||0)/(+r.idle_days):null,
     cbp:pct(r.comebacks,r.rr_matured),rejp:pct(r.ho_rej,r.ho_cycles),fpp:pct(r.first_pass,r.ho_jcs),sbp:pct(r.jcs_sentback,r.ho_jcs),fqf:r.fiqc_fails,lpct:(+r.repair_m_hrs>0)?(+r.prod_hrs)/(+r.repair_m_hrs)*100:null}));
 }
 function signals(R){
@@ -264,7 +264,7 @@ function applyMore(){
 function head(cols){$('th').innerHTML=(TAB==='tech'?'<th>#</th>':'')+cols.map(c=>`<th class="${c.left?'l':''}" onclick="sortBy('${c.k}')">${c.l}${SORT.k===c.k?(SORT.dir>0?' ▲':' ▼'):''}</th>`).join('')}
 function sorted(a){const s=SORT;return [...a].sort((x,y)=>{const u=x[s.k],v=y[s.k];if(typeof u==='string'||typeof v==='string')return s.dir*String(u||'').localeCompare(String(v||''));return s.dir*((u==null?-1e9:u)-(v==null?-1e9:v))})}
 function sortBy(k){SORT=SORT.k===k?{k,dir:-SORT.dir}:{k,dir:['tech','hub','city','typ','stage','reg','jc','sig'].includes(k)?1:-1};tab(TAB,true)}
-const SCOLS_T=[{k:'tech',l:'Technician',left:1},{k:'jcs',l:'Job cards'},{k:'jpd',l:'Per day'},{k:'hpd',l:'Productive hrs / day'},{k:'med_tat_min',l:'Median time'},{k:'sbp',l:'Sent back by HO'},{k:'open_jcs',l:'Open now'},{k:'sig',l:'Status',left:1}];
+const SCOLS_T=[{k:'tech',l:'Technician',left:1},{k:'jcs',l:'Job cards'},{k:'jpd',l:'Per day'},{k:'hpd',l:'Productive hrs / day'},{k:'lab',l:'Labour hrs'},{k:'med_tat_min',l:'Median time'},{k:'sbp',l:'Sent back by HO'},{k:'open_jcs',l:'Open now'},{k:'sig',l:'Status',left:1}];
 function techSimple(){
   const R=sorted(window._R);head(SCOLS_T);$('tabnote').textContent=R.length+' technicians · click one to see their job cards · click a header to sort';
   const jm=med(R.map(r=>r.jpd)),tm=med(R.map(r=>r.med_tat_min));
@@ -275,10 +275,11 @@ function techSimple(){
     <td class="rk">${i+1}</td><td class="l"><span class="tn">${esc(r.tech)}</span><span class="th2">${esc(r.hub)}</span></td>
     <td><b>${r.jcs}</b></td><td class="${cl(r.jpd,jm,false)}">${r.jpd?r.jpd.toFixed(1):'–'}</td>
     <td><div class="hb"><span>${h==null?'–':h.toFixed(1)}</span><i><b style="width:${pc}%;background:${col}"></b></i></div></td>
+    <td title="Labour time billed on the job cards (standard time x quantity), from job card details. ${r.jcs_with_labour} of ${r.jcs} cards have labour data">${r.lab?r.lab.toFixed(1):'–'}<span class="sub">${r.labpd==null?'':r.labpd.toFixed(1)+' / day'}</span></td>
     <td class="${cl(r.med_tat_min,tm,true)}">${fmtMin(r.med_tat_min)}</td>
     <td class="${r.ho_jcs>=5?cl(r.sbp,signals_ms,true):''}">${fp(r.sbp)}<span class="sub">${r.jcs_sentback} of ${r.ho_jcs}</span></td>
     <td>${r.open_jcs?r.open_jcs:'–'}</td><td class="l"><span class="sp ${sg[1]}">${sg[0]}</span></td></tr>`}).join(''):'<tr><td colspan="20" class="empty">No technicians match the filters.</td></tr>';
-  $('note').innerHTML='Productive hrs / day = inspection plus repair time inside the technician\'s 9-hour working window, bar shows progress to '+STD_HRS+' hrs. Status compares each technician with the group median on speed and HO send-backs (needs at least 5 job cards sent to HO). Green or red numbers are well above or below the group median. Use <b>Detailed view</b> for all columns.';
+  $('note').innerHTML='Labour hrs = labour time billed on the job cards (standard time x quantity); cards with no labour recorded add nothing. Productive hrs / day = inspection plus repair time inside the technician\'s 9-hour working window, bar shows progress to '+STD_HRS+' hrs. Status compares each technician with the group median on speed and HO send-backs (needs at least 5 job cards sent to HO). Green or red numbers are well above or below the group median. Use <b>Detailed view</b> for all columns.';
 }
 function techTable(){
   if(!SHOWMORE)return techSimple();
