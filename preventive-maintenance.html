@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="bounce-busy.js?v=8"></script><script src="auth-guard.js"></script><!-- first: login required + user token on database calls -->
+<script src="error-log.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preventive Maintenance · Bounce Service Info</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#0f172a;--muted:#475569;--line:#e2e8f0;--red:#dc2626;--red-bg:#fef2f2;--red-line:#fecaca;--green:#16a34a;--amber:#b45309;--amber-bg:#fffbeb;--amber-line:#fde68a;--dark:#0f172a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,'Segoe UI',system-ui,-apple-system,Arial,sans-serif;font-size:14px}
+button,input,select{font-family:inherit;font-size:13px}
+.wrap{max-width:1240px;margin:0 auto;padding:16px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:12px}
+h1{margin:0;font-size:22px}
+.sub{color:var(--muted);font-size:13px;margin-top:3px}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:10px 14px;font-weight:600;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.tab.on{color:var(--red);border-color:var(--red)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.muted{color:var(--muted)}.small{font-size:12px}
+.btn{height:36px;padding:0 14px;border-radius:9px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn:hover{border-color:#94a3b8}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-red{background:var(--red);border-color:var(--red);color:#fff}.btn-red:hover{background:#b91c1c}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.inp{height:36px;border:1px solid #cbd5e1;border-radius:9px;padding:0 10px;background:#fff;min-width:150px}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:12px 14px;margin-bottom:12px}
+.chk{display:flex;align-items:center;gap:6px;height:36px;font-size:13px;color:#334155;cursor:pointer}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.kpi .v{font-size:26px;font-weight:800;letter-spacing:-.5px}.kpi .l{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}.kpi .s{font-size:12px;color:var(--muted)}
+.kpi.bad{background:var(--red-bg);border-color:var(--red-line)}.kpi.bad .v{color:var(--red)}
+.kpi.warn{background:var(--amber-bg);border-color:var(--amber-line)}.kpi.warn .v{color:var(--amber)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chip{padding:7px 12px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:600;font-size:12.5px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip b{color:var(--red)}.chip.on{background:var(--dark);border-color:var(--dark);color:#fff}.chip.on b{color:#fecaca}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+@media(max-width:980px){.cols{grid-template-columns:1fr}}
+.bike{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.bike-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:10px}
+.reg{font-size:16px;font-weight:800;letter-spacing:.02em;cursor:pointer}.reg:hover{color:var(--red)}
+.meta{font-size:12px;color:var(--muted)}
+.pcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.pc{border-radius:12px;border:1px solid var(--red-line);background:var(--red-bg);padding:12px}
+.pc.soon{border-color:var(--amber-line);background:var(--amber-bg)}
+.pc-l{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#475569}
+.pc-st{display:flex;align-items:center;gap:6px;font-size:17px;font-weight:800;color:var(--red);margin:4px 0 8px}
+.pc.soon .pc-st{color:var(--amber)}
+.pc-box{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:rgba(255,255,255,.75);border-radius:10px;padding:8px 10px}
+.pc-box span{display:block;font-size:10.5px;color:#64748b;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+.pc-box b{font-size:16px}.pc-box .act{color:var(--red)}.pc.soon .pc-box .act{color:var(--amber)}
+.pc-bar{display:flex;align-items:center;gap:8px;margin:10px 0 8px}
+.pc-bar i{display:block;height:7px;border-radius:999px;background:var(--red);flex:1}
+.pc.soon .pc-bar i{background:var(--amber)}
+.pc-bar em{font-style:normal;font-size:12px;font-weight:700;color:var(--red);white-space:nowrap}.pc.soon .pc-bar em{color:var(--amber)}
+.pc-lr{font-size:10.5px;color:#64748b;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+.pc-d{font-size:14px;font-weight:800}
+.pc-hub{font-size:12px;color:#475569;margin-top:4px;padding-top:6px;border-top:1px solid rgba(0,0,0,.08);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:#f1f5f9;color:#475569}
+.side{padding:12px 14px}
+.side h3{margin:0 0 8px;font-size:13px}
+.hrow{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #f1f5f9;cursor:pointer;font-size:13px}
+.hrow:hover b{color:var(--red)}.hrow:last-child{border:0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:#f8fafc;color:var(--muted);text-align:left;padding:8px 10px;font-size:11.5px;white-space:nowrap}
+td{padding:8px 10px;border-top:1px solid #f1f5f9;vertical-align:middle}
+.tbl{overflow-x:auto}.num{text-align:right}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid #cbd5e1;border-top-color:var(--red);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.err{color:#b91c1c}.empty{padding:30px;text-align:center;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--dark);color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;z-index:50;display:none}
+.hidden{display:none!important}
+.note{background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:9px 12px;color:#1e3a8a;font-size:12.5px;margin-bottom:12px}
+.jc{border:1px solid var(--line);border-radius:12px;background:#fff;margin-bottom:10px;overflow:hidden}
+.jc-h{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;padding:10px 14px;background:#f8fafc;border-bottom:1px solid var(--line)}
+.jc-h b{font-size:14px}
+.cat{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;background:#dbeafe;color:#1e40af}
+.cat-P{background:#fef3c7;color:#92400e}.cat-W{background:#ede9fe;color:#5b21b6}.cat-F{background:#ecfccb;color:#3f6212}
+</style>
+<script src="bounce-loader.js?v=7" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div><h1>Preventive Maintenance</h1><div class="sub" id="stamp">Parts due for replacement and service history, by bike</div></div>
+  </div>
+  <div class="tabs">
+    <button class="tab on" id="tb-due" onclick="showTab('due')"><i class="ti ti-tool"></i>Parts due for replacement</button>
+    <button class="tab" id="tb-hist" onclick="showTab('hist')"><i class="ti ti-history"></i>Service history</button>
+  </div>
+
+  <!-- TAB: PARTS DUE -->
+  <div id="tab-due">
+    <div class="card filters">
+      <div class="field"><label>City</label><select class="inp" id="f-city" onchange="loadDue()"><option value="">All</option><option>Bangalore</option><option>NCR</option><option>Hyderabad</option><option>Mumbai</option></select></div>
+      <div class="field"><label>Hub</label><select class="inp" id="f-hub" onchange="loadDue()"><option value="">All hubs</option></select></div>
+      <div class="field"><label>Bike status</label><select class="inp" id="f-status" onchange="loadDue()">
+        <option value="Active_rental">Active rental</option><option value="RFD">RFD</option><option value="OOS">OOS</option><option value="marked for recovery">Marked for recovery</option><option value="">All statuses</option></select></div>
+      <div class="field"><label>Replacement record</label><select class="inp" id="f-record" onchange="loadDue()">
+        <option value="replaced">Replaced on a job card</option><option value="all">Include never-replaced bikes</option></select></div>
+      <div class="field"><label>Find bike</label><input class="inp" id="f-reg" placeholder="Reg number" oninput="renderDue()"></div>
+      <label class="chk"><input type="checkbox" id="f-soon" onchange="loadDue()">Also show due soon (90%+)</label>
+      <div style="flex:1"></div>
+      <button class="btn" onclick="toggleLife()"><i class="ti ti-adjustments"></i>Part life settings</button>
+      <button class="btn" onclick="exportDue()"><i class="ti ti-download"></i>Download CSV</button>
+    </div>
+
+    <div id="life-panel" class="card hidden" style="padding:14px;margin-bottom:12px"></div>
+
+    <div class="kpis" id="kpis"></div>
+    <div class="chips" id="slots"></div>
+    <div class="note" id="due-note"></div>
+    <div class="cols">
+      <div id="due-list"><div class="empty"><span class="spin"></span>Loading…</div></div>
+      <div>
+        <div class="card side"><h3>Hubs with the most overdue parts</h3><div id="hubs"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB: HISTORY -->
+  <div id="tab-hist" class="hidden">
+    <div class="card filters">
+      <div class="field"><label>Reg number</label><input class="inp" id="h-reg" placeholder="e.g. KA05AR3388" style="min-width:220px" onkeydown="if(event.key==='Enter')searchHist()"></div>
+      <button class="btn btn-red" onclick="searchHist()"><i class="ti ti-search"></i>Search</button>
+      <div class="field"><label>Filter parts</label><input class="inp" id="h-part" placeholder="e.g. brake pad" oninput="renderHist()"></div>
+      <div style="flex:1"></div>
+      <button class="btn" id="h-exp" onclick="exportHist()" style="display:none"><i class="ti ti-download"></i>Download CSV</button>
+    </div>
+    <div id="h-body"><div class="empty">Enter a reg number to see every job card and part replaced on that bike.</div></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const SB_URL = 'https://fuslpeyhpmofzijrotkb.supabase.co';
+const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ1c2xwZXlocG1vZnppanJvdGtiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg3NDg0NDgsImV4cCI6MjA5NDMyNDQ0OH0.IGtWV-bus0Tc1i3z7hWuFZEda06q8L31YyBgiOFujbs';
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf = n => n == null || n === '' ? '–' : Math.round(+n).toLocaleString('en-IN');
+const inr = n => n == null || n === '' ? '–' : '₹' + Math.round(+n).toLocaleString('en-IN');
+const dFmt = d => d ? new Date(d).toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'2-digit', timeZone:'Asia/Kolkata'}) : '–';
+const CAT_NAME = {A:'Wear & tear', P:'Rider-payable', W:'Warranty', F:'Free', C:'Customer'};
+function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', 3500); }
+function isAdmin() { try { return JSON.parse(localStorage.getItem('sb_session') || '{}').role === 'admin'; } catch (e) { return false; } }
+async function token() { return (window.authGetValidToken ? await window.authGetValidToken() : '') || (window.authGetToken ? window.authGetToken() : ''); }
+async function rpc(fn, body) {
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: ANON, Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const t = await r.text(); let d = null; try { d = t ? JSON.parse(t) : null; } catch (e) {}
+  if (!r.ok) throw new Error((d && (d.message || d.hint)) || ('HTTP ' + r.status));
+  return d;
+}
+async function rest(path) {
+  const r = await fetch(`${SB_URL}/rest/v1/${path}`, { headers: { apikey: ANON, Authorization: 'Bearer ' + await token() } });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+function download(name, rows) {
+  if (!rows.length) { toast('Nothing to download'); return; }
+  const cols = Object.keys(rows[0]);
+  const q = v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const csv = [cols.join(',')].concat(rows.map(r => cols.map(c => q(r[c])).join(','))).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); a.download = name; a.click();
+}
+function showTab(t) {
+  $('#tab-due').classList.toggle('hidden', t !== 'due'); $('#tab-hist').classList.toggle('hidden', t !== 'hist');
+  $('#tb-due').classList.toggle('on', t === 'due'); $('#tb-hist').classList.toggle('on', t === 'hist');
+  if (t === 'hist') setTimeout(() => $('#h-reg').focus(), 50);
+}
+
+// ───────── PARTS DUE FOR REPLACEMENT ─────────
+let DUE = null, HUBS_LOADED = false, SLOT = '', SHOWN = 30;
+async function loadDue() {
+  $('#due-list').innerHTML = '<div class="empty"><span class="spin"></span>Loading…</div>';
+  try {
+    DUE = await rpc('get_pm_overdue', {
+      p_city: $('#f-city').value || null, p_hub: $('#f-hub').value || null, p_status: $('#f-status').value || null,
+      p_slot: SLOT || null, p_record: $('#f-record').value, p_due_soon: $('#f-soon').checked, p_limit: 5000 });
+    SHOWN = 30;
+    if (!HUBS_LOADED && !$('#f-hub').value && !SLOT) { // hub list from the first unfiltered load
+      HUBS_LOADED = true;
+      const hubs = [...new Set((DUE.summary.by_hub || []).map(h => h.hub).filter(Boolean))].sort();
+      $('#f-hub').innerHTML = '<option value="">All hubs</option>' + hubs.map(h => `<option>${esc(h)}</option>`).join('');
+    }
+    renderDue();
+  } catch (e) { $('#due-list').innerHTML = `<div class="empty err">Could not load: ${esc(e.message)}</div>`; }
+}
+function setSlot(s) { SLOT = SLOT === s ? '' : s; loadDue(); }
+function setHub(h) { $('#f-hub').value = h; if ($('#f-hub').value !== h) { $('#f-hub').insertAdjacentHTML('beforeend', `<option>${esc(h)}</option>`); $('#f-hub').value = h; } loadDue(); }
+function partCard(r) {
+  const soon = r.tier === 'due_soon';
+  const width = soon ? Math.min(100, Math.max(5, r.pct)) : 100;
+  const bar = soon ? `${nf(-r.km_over)} km left` : `${nf(r.km_over)} km over`;
+  const last = r.record === 'Replaced on JC'
+    ? `<div class="pc-lr">Last replaced</div><div class="pc-d">${esc(dFmt(r.last_replaced))}</div><div class="pc-hub" title="${esc(r.last_replaced_at)}">${esc(r.last_replaced_at || '')}</div>`
+    : `<div class="pc-lr">Last replaced</div><div class="pc-d"><span class="pill">${esc(r.record)}</span></div>`;
+  return `<div class="pc ${soon ? 'soon' : ''}">
+    <div class="pc-l">${esc(r.part)}</div>
+    <div class="pc-st"><i class="ti ${soon ? 'ti-alert-triangle' : 'ti-circle-x'}"></i>${soon ? 'Due soon' : 'Overdue'} <span class="small muted" style="font-weight:600">${nf(r.pct)}%</span></div>
+    <div class="pc-box"><div><span>Standard life</span><b>${nf(r.life_km)} km</b></div><div><span>Actual</span><b class="act">${nf(r.km_since)} km</b></div></div>
+    <div class="pc-bar"><i style="width:${width}%"></i><em>${bar}</em></div>
+    ${last}</div>`;
+}
+function renderDue() {
+  if (!DUE) return;
+  const s = DUE.summary;
+  $('#kpis').innerHTML = `
+    <div class="kpi bad"><div class="l">Bikes with overdue parts</div><div class="v">${nf(s.bikes_overdue)}</div><div class="s">for the current filters</div></div>
+    <div class="kpi bad"><div class="l">Overdue parts</div><div class="v">${nf(s.parts_overdue)}</div><div class="s">past standard life</div></div>
+    <div class="kpi warn"><div class="l">Due soon</div><div class="v">${nf(s.parts_due_soon)}</div><div class="s">${nf(s.bikes_due_soon)} bikes at 90%+ of life</div></div>
+    <div class="kpi"><div class="l">Odometer to check</div><div class="v">${nf(s.odo_check)}</div><div class="s">left out: reading looks wrong</div></div>`;
+  $('#slots').innerHTML = s.by_slot.map(x => `<button class="chip ${SLOT === x.slot ? 'on' : ''}" onclick="setSlot('${x.slot}')">${esc(x.label)} <b>${nf(x.overdue)}</b></button>`).join('');
+  $('#hubs').innerHTML = (s.by_hub || []).slice(0, 12).map(h => `<div class="hrow" onclick="setHub('${esc(h.hub).replace(/'/g, "\\'")}')"><span>${esc(h.hub)} <span class="muted small">${esc(h.city || '')}</span></span><b>${nf(h.bikes)} bikes</b></div>`).join('') || '<div class="muted small">No hubs</div>';
+  $('#due-note').innerHTML = `Overdue means the km run since the last replacement on a job card is more than the standard life. ` +
+    `${nf(s.no_life_set)} part rows have no standard life set and are not flagged. ` + (DUE.total > DUE.shown ? `Showing the ${nf(DUE.shown)} worst of ${nf(DUE.total)} parts; narrow the filters to see the rest.` : '');
+  // group by bike
+  const q = $('#f-reg').value.trim().toUpperCase();
+  const by = new Map();
+  DUE.rows.forEach(r => { if (q && !r.reg_number.includes(q)) return; if (!by.has(r.reg_number)) by.set(r.reg_number, []); by.get(r.reg_number).push(r); });
+  const bikes = [...by.values()].sort((a, b) => Math.max(...b.map(x => x.pct)) - Math.max(...a.map(x => x.pct)));
+  if (!bikes.length) { $('#due-list').innerHTML = '<div class="empty">No bikes match these filters.</div>'; return; }
+  const html = bikes.slice(0, SHOWN).map(rows => {
+    const b = rows[0];
+    rows.sort((x, y) => y.pct - x.pct);
+    return `<div class="bike"><div class="bike-h"><div><span class="reg" title="Open service history" onclick="openHist('${esc(b.reg_number)}')">${esc(b.reg_number)}</span>
+      <span class="meta"> &nbsp;${esc(b.city || '')} · ${esc(b.hub || '')} · ${esc(b.model || '')}</span></div>
+      <div class="meta">${esc((b.status || '').replace('_', ' '))} · odometer ${nf(b.odo)} km · ${rows.length} part${rows.length > 1 ? 's' : ''}</div></div>
+      <div class="pcs">${rows.map(partCard).join('')}</div></div>`;
+  }).join('');
+  $('#due-list').innerHTML = html + (bikes.length > SHOWN ? `<div style="text-align:center;margin:6px 0 20px"><button class="btn" onclick="SHOWN+=30;renderDue()">Show more bikes (${nf(bikes.length - SHOWN)} left)</button></div>` : '');
+}
+function exportDue() {
+  if (!DUE) return;
+  download('parts_due_for_replacement.csv', DUE.rows.map(r => ({ reg_number: r.reg_number, city: r.city, hub: r.hub, model: r.model, status: r.status, current_odometer: r.odo,
+    part: r.part, status_flag: r.tier === 'due_soon' ? 'Due soon' : 'Overdue', standard_life_km: r.life_km, actual_km: r.km_since, km_over: r.km_over, percent_of_life: r.pct,
+    last_replaced: r.last_replaced, last_replaced_at: r.last_replaced_at, last_replaced_odometer: r.last_replaced_odo, record: r.record })));
+}
+
+// ───────── PART LIFE SETTINGS ─────────
+async function toggleLife() {
+  const p = $('#life-panel');
+  if (!p.classList.contains('hidden')) { p.classList.add('hidden'); return; }
+  p.classList.remove('hidden'); p.innerHTML = '<span class="spin"></span>Loading…';
+  try {
+    const rows = await rest('pm_part_life?select=*&order=sort_order.asc');
+    const adm = isAdmin();
+    p.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>Standard life per part (km)</b>
+      <span class="muted small">${adm ? 'Change a value and press Save. Overdue lists update straight away. Leave blank for no standard.' : 'Only admins can change these values.'}</span></div>
+      <div class="tbl"><table><thead><tr><th>Part</th><th class="num">Life (km)</th><th>Note</th><th>Last changed</th><th></th></tr></thead><tbody>` +
+      rows.map((r, i) => `<tr><td>${esc(r.label)}</td><td class="num"><input class="inp" style="min-width:110px;width:120px;text-align:right" id="life-${i}" type="number" min="500" step="500" value="${r.life_km ?? ''}" ${adm ? '' : 'disabled'}></td>
+        <td class="muted small">${esc(r.note || '')}</td><td class="muted small">${esc(r.updated_by || '')} ${r.updated_at ? '· ' + esc(dFmt(r.updated_at)) : ''}</td>
+        <td>${adm ? `<button class="btn" onclick="saveLife('${esc(r.part_bucket).replace(/'/g, "\\'")}',${i})">Save</button>` : ''}</td></tr>`).join('') + '</tbody></table></div>';
+  } catch (e) { p.innerHTML = `<span class="err">Could not load: ${esc(e.message)}</span>`; }
+}
+async function saveLife(bucket, i) {
+  const v = $('#life-' + i).value.trim();
+  try {
+    await rpc('set_pm_part_life', { p_bucket: bucket, p_life_km: v === '' ? null : parseInt(v, 10), p_note: v === '' ? 'No standard life set' : 'Changed in the dashboard' });
+    toast('Life saved'); await loadDue(); $('#life-panel').classList.add('hidden'); toggleLife();
+  } catch (e) { toast('Could not save: ' + e.message); }
+}
+
+// ───────── SERVICE HISTORY ─────────
+let HIST = [];
+function openHist(reg) { $('#h-reg').value = reg; showTab('hist'); searchHist(); }
+async function searchHist() {
+  const reg = $('#h-reg').value.trim();
+  if (!reg) { toast('Enter a reg number'); return; }
+  $('#h-body').innerHTML = '<div class="empty"><span class="spin"></span>Loading…</div>';
+  try {
+    const res = await rpc('search_service_history', { p_reg_number: reg, p_limit: 1500 });
+    HIST = res.rows || [];
+    $('#h-exp').style.display = HIST.length ? '' : 'none';
+    if (!HIST.length) { $('#h-body').innerHTML = `<div class="empty">No part replacements found for <b>${esc(reg)}</b>.</div>`; return; }
+    renderHist();
+  } catch (e) { $('#h-body').innerHTML = `<div class="empty err">Could not load: ${esc(e.message)}</div>`; }
+}
+function renderHist() {
+  if (!HIST.length) return;
+  const f = $('#h-part').value.trim().toLowerCase();
+  const rows = HIST.filter(r => !f || (r.item_name || '').toLowerCase().includes(f));
+  const jcs = new Map();
+  rows.forEach(r => { const k = r.reg_number + '|' + (r.job_card_number || r.date); if (!jcs.has(k)) jcs.set(k, []); jcs.get(k).push(r); });
+  const list = [...jcs.values()].sort((a, b) => new Date(b[0].date) - new Date(a[0].date));
+  const spend = rows.reduce((s, r) => s + (+r.amount || 0), 0);
+  const last = rows.length ? rows.reduce((m, r) => new Date(r.date) > new Date(m) ? r.date : m, rows[0].date) : null;
+  const maxOdo = rows.reduce((m, r) => Math.max(m, +r.odo || 0), 0);
+  const regs = [...new Set(rows.map(r => r.reg_number))];
+  const hd = `<div class="kpis">
+    <div class="kpi"><div class="l">Bike</div><div class="v" style="font-size:20px">${esc(regs.slice(0, 2).join(', '))}${regs.length > 2 ? ' +' + (regs.length - 2) : ''}</div><div class="s">${esc(rows[0] ? [rows[0].city, rows[0].hub].filter(Boolean).join(' · ') : '')}</div></div>
+    <div class="kpi"><div class="l">Job cards</div><div class="v">${nf(list.length)}</div><div class="s">with parts</div></div>
+    <div class="kpi"><div class="l">Part lines</div><div class="v">${nf(rows.length)}</div><div class="s">${esc(inr(spend))} parts value</div></div>
+    <div class="kpi"><div class="l">Last service</div><div class="v" style="font-size:20px">${esc(dFmt(last))}</div><div class="s">highest odometer ${nf(maxOdo)} km</div></div></div>`;
+  const body = list.map(g => {
+    const h = g[0];
+    return `<div class="jc"><div class="jc-h"><div><b>${esc(dFmt(h.date))}</b> <span class="muted small">&nbsp;JC ${esc(h.job_card_number || '–')} · ${esc(h.submission_type || '')}</span></div>
+      <div class="muted small">${esc(h.hub || '')} · odometer ${nf(h.odo)} km${h.technician ? ' · ' + esc(h.technician) : ''}</div></div>
+      <div class="tbl"><table><tbody>${g.map(r => `<tr><td>${esc(r.item_name)} ${r.dms_cat ? `<span class="cat cat-${esc(r.dms_cat)}" title="${esc(CAT_NAME[r.dms_cat] || r.dms_cat)}">${esc(r.dms_cat)}</span>` : ''}</td>
+        <td class="muted small">${r.replacement_no ? `Replacement ${nf(r.replacement_no)} of ${nf(r.replacement_total)}` : ''}</td>
+        <td class="num">Qty ${nf(r.qty)}</td><td class="num">${esc(inr(r.amount))}</td></tr>`).join('')}</tbody></table></div></div>`;
+  }).join('');
+  $('#h-body').innerHTML = hd + (body || '<div class="empty">No parts match that filter.</div>');
+}
+function exportHist() {
+  download('service_history.csv', HIST.map(r => ({ reg_number: r.reg_number, date: r.date, job_card: r.job_card_number, type: r.submission_type, city: r.city, hub: r.hub,
+    odometer: r.odo, item: r.item_name, category: r.dms_cat, qty: r.qty, amount: r.amount, technician: r.technician, replacement_no: r.replacement_no, replacement_of: r.replacement_total })));
+}
+
+loadDue();
+</script>
+</body>
+</html>

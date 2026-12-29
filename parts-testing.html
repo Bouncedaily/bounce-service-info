@@ -228,6 +228,7 @@ tr:hover td { background: var(--bg); }
     <button class="tab-btn active" onclick="switchTab('test-oem')">Test vs OEM</button>
     <button class="tab-btn" onclick="switchTab('oem-perf')">OEM Parts Performance</button>
     <button class="tab-btn" onclick="switchTab('beading')">Beading Analysis</button>
+    <button class="tab-btn" onclick="switchTab('throttle')">Throttle by Make</button>
   </div>
 
   <div class="content">
@@ -458,6 +459,35 @@ tr:hover td { background: var(--bg); }
       </div>
       <div class="table-scroll"><div id="beading-raw-body"><div class="loading"><div class="spin"></div> Loading…</div></div></div>
     </div><!-- /tab-pane beading -->
+
+    <!-- TAB: THROTTLE BY MAKE -->
+    <div class="tab-pane" id="tab-throttle">
+    <div class="card">
+      <div class="card-hd">
+        <h2>Throttle by Make</h2>
+        <span class="sub">Star vs Wuxi vs Local (B2B): replacements and km between replacements</span>
+      </div>
+      <div class="raw-controls" style="padding:10px 14px;align-items:flex-end;gap:10px;flex-wrap:wrap">
+        <div class="fg"><label>Fitted between</label><select id="th-range" onchange="loadThrottle()">
+          <option value="2026-04-08|2026-06-26">8 Apr to 26 Jun 2026 (Star test window)</option>
+          <option value="|">All time (since Apr 2025)</option>
+          <option value="2026-01-01|">Since 1 Jan 2026</option>
+        </select></div>
+        <div class="fg"><label>City</label><select id="th-city" onchange="loadThrottle()">
+          <option value="">All</option><option>Bangalore</option><option>NCR</option><option>Hyderabad</option>
+        </select></div>
+        <div class="fg"><label>Fitments</label><select id="th-first" onchange="loadThrottle()">
+          <option value="false">All fitments</option><option value="true">First fitment on the bike only</option>
+        </select></div>
+      </div>
+      <div class="table-scroll"><div id="throttle-body"><div class="loading"><div class="spin"></div> Loading…</div></div></div>
+      <div style="padding:10px 14px 14px;font-size:11.5px;color:var(--muted);line-height:1.5">
+        Wuxi = "Throttle Assembly" part line, Local = "B2B - Throttle Assembly" part line (job card data). Star = test bikes (Parts Testing; city is not recorded for them, so Star shows only when City is All).
+        A fitment counts as replaced when the same bike gets another throttle part line later (any make, any reason); the km are the odometer difference between the two job cards and are credited to the make that was fitted first.
+        Running = still fitted, not replaced yet; its km is the odometer now minus the odometer when fitted. "Replaced before X km" only counts fitments that were replaced or have already run past X km. Replaced-only km (median) is biased low for makes fitted recently.
+      </div>
+    </div>
+    </div><!-- /tab-pane throttle -->
 
   </div><!-- /content -->
 </div><!-- /main -->
@@ -1070,7 +1100,7 @@ loadAll();
 
 // ── Tab switching ──
 function switchTab(tab) {
-  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', ['test-oem','oem-perf','beading'][i] === tab));
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', ['test-oem','oem-perf','beading','throttle'][i] === tab));
   document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === 'tab-'+tab));
   if (tab === 'oem-perf' && !window._oemPerfLoaded) {
     window._oemPerfLoaded = true;
@@ -1079,6 +1109,10 @@ function switchTab(tab) {
   if (tab === 'beading' && !window._beadingLoaded) {
     window._beadingLoaded = true;
     loadBeading();
+  }
+  if (tab === 'throttle' && !window._throttleLoaded) {
+    window._throttleLoaded = true;
+    loadThrottle();
   }
   document.querySelector('.content')?.scrollTo(0, 0);
   window.scrollTo(0, 0);
@@ -1090,6 +1124,7 @@ function restoreTab() {
   const hash = location.hash.replace('#','');
   if (hash === 'oem-perf') switchTab('oem-perf');
   if (hash === 'beading') switchTab('beading');
+  if (hash === 'throttle') switchTab('throttle');
 }
 
 // ── OEM Parts Performance ──
@@ -1675,6 +1710,44 @@ async function sbRpc(fn, params) {
   setSidebarOpen(shouldBeOpen);
 })();
 // ─────────────────────────────────────────────────────────
+
+// ─── THROTTLE BY MAKE ────────────────────────────────────────
+async function loadThrottle() {
+  const body = document.getElementById('throttle-body');
+  body.innerHTML = '<div class="loading"><div class="spin"></div> Loading…</div>';
+  try {
+    const [from, to] = document.getElementById('th-range').value.split('|');
+    const rows = await sbRpc('get_throttle_by_make', {
+      p_from: from || null, p_to: to || null,
+      p_city: document.getElementById('th-city').value || null,
+      p_first_only: document.getElementById('th-first').value === 'true'
+    });
+    if (!rows.length) { body.innerHTML = '<div class="loading">No data for this filter</div>'; return; }
+    const by = {}; rows.forEach(r => by[r.make] = r);
+    const makes = ['Star', 'Wuxi', 'Local (B2B)'].filter(m => by[m]);
+    const n = v => v == null ? '–' : Number(v).toLocaleString('en-IN');
+    const pc = v => v == null ? '–' : Number(v).toFixed(1) + '%';
+    const lines = [
+      ['Fitments', r => n(r.fitments)],
+      ['Replaced', r => n(r.replaced) + ' (' + Math.round(r.pct_replaced) + '%)'],
+      ['Median km between replacements (replaced only)', r => n(r.median_km)],
+      ['Median km between replacements (running only)', r => n(r.still_median_km)],
+      ['Average km between replacements (replaced only)', r => n(r.avg_km)],
+      ['Replaced before 2,000 km', r => pc(r.pct_lt_2k)],
+      ['Replaced before 5,000 km', r => pc(r.pct_lt_5k)],
+      ['Replaced before 10,000 km', r => pc(r.pct_lt_10k)],
+      ['Running (not replaced yet)', r => n(r.still_fitted)],
+      ['Average km so far (running only)', r => n(r.still_avg_km)]
+    ];
+    let h = '<table><thead><tr><th></th>' + makes.map(m => '<th style="text-align:right">' + m + '</th>').join('') + '</tr></thead><tbody>';
+    lines.forEach(([lbl, f]) => {
+      h += '<tr><td style="font-weight:600">' + lbl + '</td>' + makes.map(m => '<td style="text-align:right">' + f(by[m]) + '</td>').join('') + '</tr>';
+    });
+    body.innerHTML = h + '</tbody></table>';
+  } catch (e) {
+    body.innerHTML = '<div class="err">Error: ' + e.message + '</div>';
+  }
+}
 </script>
 </body>
 </html>
