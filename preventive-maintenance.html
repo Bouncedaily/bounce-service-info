@@ -110,8 +110,8 @@ td{padding:8px 10px;border-top:1px solid #f1f5f9;vertical-align:middle}
   <!-- TAB: PARTS DUE -->
   <div id="tab-due">
     <div class="card filters">
-      <div class="field"><label>City</label><select class="inp" id="f-city" onchange="loadDue()"><option value="">All</option><option>Bangalore</option><option>NCR</option><option>Hyderabad</option><option>Mumbai</option></select></div>
-      <div class="field"><label>Hub</label><select class="inp" id="f-hub" onchange="loadDue()"><option value="">All hubs</option></select></div>
+      <div class="field"><label>City</label><select class="inp" id="f-city" onchange="onCityChange()"><option value="">All</option><option>Bangalore</option><option>NCR</option><option>Hyderabad</option><option>Mumbai</option></select></div>
+      <div class="field"><label>Hub</label><select class="inp" id="f-hub" onchange="onHubChange()"><option value="">All hubs</option></select></div>
       <div class="field"><label>Bike status</label><select class="inp" id="f-status" onchange="loadDue()">
         <option value="Active_rental">Active rental</option><option value="RFD">RFD</option><option value="OOS">OOS</option><option value="marked for recovery">Marked for recovery</option><option value="" selected>All statuses</option></select></div>
       <div class="field"><label>Find bike</label><input class="inp" id="f-reg" placeholder="Reg number" oninput="renderDue()"></div>
@@ -219,7 +219,7 @@ function openHist(reg) {
 }
 
 // ───────── PARTS DUE FOR REPLACEMENT ─────────
-let DUE = null, HUBS_LOADED = false, SLOT = '', SHOWN = 30;
+let DUE = null, HUBS_LOADED = false, SLOT = '', SHOWN = 30, HUB_CITY = {};
 async function loadDue() {
   $('#due-list').innerHTML = '<div class="empty"><span class="spin"></span>Loading…</div>';
   try {
@@ -229,14 +229,27 @@ async function loadDue() {
     SHOWN = 30;
     if (!HUBS_LOADED && !$('#f-hub').value && !SLOT) { // hub list from the first unfiltered load
       HUBS_LOADED = true;
-      const hubs = [...new Set((DUE.summary.by_hub || []).map(h => h.hub).filter(Boolean))].sort();
-      $('#f-hub').innerHTML = '<option value="">All hubs</option>' + hubs.map(h => `<option>${esc(h)}</option>`).join('');
+      (DUE.summary.by_hub || []).forEach(h => { if (h.hub) HUB_CITY[h.hub] = h.city || ''; });
+      fillHubs();
     }
     renderDue();
   } catch (e) { $('#due-list').innerHTML = `<div class="empty err">Could not load: ${esc(e.message)}</div>`; }
 }
+// City and hub filters are linked: the hub list follows the city, and picking a hub sets its city.
+function fillHubs(keep) {
+  const city = $('#f-city').value;
+  const hubs = Object.keys(HUB_CITY).filter(h => !city || HUB_CITY[h] === city).sort();
+  $('#f-hub').innerHTML = '<option value="">All hubs</option>' + hubs.map(h => `<option>${esc(h)}</option>`).join('');
+  if (keep && hubs.includes(keep)) $('#f-hub').value = keep;
+}
+function onCityChange() { fillHubs(); loadDue(); }
+function onHubChange() {
+  const h = $('#f-hub').value;
+  if (h && HUB_CITY[h] && $('#f-city').value !== HUB_CITY[h]) { $('#f-city').value = HUB_CITY[h]; fillHubs(h); }
+  loadDue();
+}
 function setSlot(s) { SLOT = SLOT === s ? '' : s; loadDue(); }
-function setHub(h) { $('#f-hub').value = h; if ($('#f-hub').value !== h) { $('#f-hub').insertAdjacentHTML('beforeend', `<option>${esc(h)}</option>`); $('#f-hub').value = h; } loadDue(); }
+function setHub(h) { if (HUB_CITY[h] && $('#f-city').value !== HUB_CITY[h]) { $('#f-city').value = HUB_CITY[h]; fillHubs(h); } $('#f-hub').value = h; if ($('#f-hub').value !== h) { $('#f-hub').insertAdjacentHTML('beforeend', `<option>${esc(h)}</option>`); $('#f-hub').value = h; } loadDue(); }
 function partCard(r) {
   const soon = r.tier === 'due_soon';
   const width = soon ? Math.min(100, Math.max(5, r.pct)) : 100;
