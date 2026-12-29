@@ -114,8 +114,6 @@ td{padding:8px 10px;border-top:1px solid #f1f5f9;vertical-align:middle}
       <div class="field"><label>Hub</label><select class="inp" id="f-hub" onchange="loadDue()"><option value="">All hubs</option></select></div>
       <div class="field"><label>Bike status</label><select class="inp" id="f-status" onchange="loadDue()">
         <option value="Active_rental">Active rental</option><option value="RFD">RFD</option><option value="OOS">OOS</option><option value="marked for recovery">Marked for recovery</option><option value="" selected>All statuses</option></select></div>
-      <div class="field"><label>Replacement record</label><select class="inp" id="f-record" onchange="loadDue()">
-        <option value="replaced">Replaced on a job card</option><option value="all" selected>Include never-replaced bikes</option></select></div>
       <div class="field"><label>Find bike</label><input class="inp" id="f-reg" placeholder="Reg number" oninput="renderDue()"></div>
       <label class="chk"><input type="checkbox" id="f-soon" onchange="loadDue()">Also show due soon (90%+)</label>
       <div style="flex:1"></div>
@@ -227,7 +225,7 @@ async function loadDue() {
   try {
     DUE = await rpc('get_pm_overdue', {
       p_city: $('#f-city').value || null, p_hub: $('#f-hub').value || null, p_status: $('#f-status').value || null,
-      p_slot: SLOT || null, p_record: $('#f-record').value, p_due_soon: $('#f-soon').checked, p_limit: 5000 });
+      p_slot: SLOT || null, p_record: 'all', p_due_soon: $('#f-soon').checked, p_limit: 5000 });
     SHOWN = 30;
     if (!HUBS_LOADED && !$('#f-hub').value && !SLOT) { // hub list from the first unfiltered load
       HUBS_LOADED = true;
