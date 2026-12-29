@@ -13,6 +13,9 @@
 body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,'Segoe UI',system-ui,-apple-system,Arial,sans-serif;font-size:14px}
 button,input,select{font-family:inherit;font-size:13px}
 .wrap{max-width:1240px;margin:0 auto;padding:16px}
+.wrap.wide{max-width:none}
+#tab-hist td,#tab-hist th{white-space:normal}
+#tab-hist td:nth-child(8){min-width:150px}
 .top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:12px}
 h1{margin:0;font-size:22px}
 .sub{color:var(--muted);font-size:13px;margin-top:3px}
@@ -79,6 +82,19 @@ td{padding:8px 10px;border-top:1px solid #f1f5f9;vertical-align:middle}
 .jc-h b{font-size:14px}
 .cat{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;background:#dbeafe;color:#1e40af}
 .cat-P{background:#fef3c7;color:#92400e}.cat-W{background:#ede9fe;color:#5b21b6}.cat-F{background:#ecfccb;color:#3f6212}
+
+:root{--border:#e2e8f0;--border2:#cbd5e1;--muted2:#94a3b8}
+.psub{color:var(--muted);font-size:12px;margin:3px 0 14px}
+#tab-hist table{width:100%;border-collapse:collapse}
+#tab-hist th,#tab-hist td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--border);font-size:12.5px;border-top:0}
+#tab-hist th{background:#f8fafc;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.03em;font-weight:700}
+#tab-hist .btn{height:auto;padding:8px 16px;font-size:13px}
+.kpi-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px}
+@media(max-width:900px){.kpi-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:560px){.kpi-grid{grid-template-columns:repeat(2,1fr)}}
+.kpi-tile{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.kpi-tile .kpi-label{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em;margin-bottom:6px}
+.kpi-tile .kpi-val{font-size:22px;font-weight:700;letter-spacing:-.01em}
 </style>
 <script src="bounce-loader.js?v=7" defer></script>
 </head>
@@ -121,16 +137,32 @@ td{padding:8px 10px;border-top:1px solid #f1f5f9;vertical-align:middle}
     </div>
   </div>
 
-  <!-- TAB: HISTORY -->
+  <!-- TAB: SERVICE HISTORY (moved from the HO approval queue, 29 Dec 2026) -->
   <div id="tab-hist" class="hidden">
-    <div class="card filters">
-      <div class="field"><label>Reg number</label><input class="inp" id="h-reg" placeholder="e.g. KA05AR3388" style="min-width:220px" onkeydown="if(event.key==='Enter')searchHist()"></div>
-      <button class="btn btn-red" onclick="searchHist()"><i class="ti ti-search"></i>Search</button>
-      <div class="field"><label>Filter parts</label><input class="inp" id="h-part" placeholder="e.g. brake pad" oninput="renderHist()"></div>
-      <div style="flex:1"></div>
-      <button class="btn" id="h-exp" onclick="exportHist()" style="display:none"><i class="ti ti-download"></i>Download CSV</button>
-    </div>
-    <div id="h-body"><div class="empty">Enter a reg number to see every job card and part replaced on that bike.</div></div>
+<div id="hqtab-history">
+  <div class="psub">Type a registration number (even partial, e.g. "BLR"), a bike ID, a chassis number or a job card number to see every part replaced on the matching vehicle across all dates — or leave it blank and search by part name instead (this month by default; use the range menu or the From / To dates to go wider).</div>
+  <div style="display:flex;gap:8px;align-items:center;margin:12px 0 16px;flex-wrap:wrap">
+    <input type="text" id="svc-reg-input" placeholder="Reg no., bike ID or job card no." title="Search by registration number (even partial), bike ID, chassis number, or job card number (e.g. 4942-2170510)" style="padding:9px 14px;border:1px solid var(--border,#e2e8f0);border-radius:8px;font-size:15px;width:260px;text-transform:uppercase;font-weight:600" oninput="onSvcSearchInput()" autofocus>
+    <input type="text" id="svc-part-filter" placeholder="…or search by part name" style="padding:9px 14px;border:1px solid var(--border,#e2e8f0);border-radius:8px;font-size:13px;width:200px" oninput="onSvcSearchInput()">
+    <span style="font-size:11px;color:var(--muted,#64748b)">From</span>
+    <input type="date" id="svc-from-date" style="padding:7px 8px;border:1px solid var(--border,#e2e8f0);border-radius:8px;font-size:13px;font-family:inherit" onchange="svcRangeCustom();onSvcSearchInput()">
+    <span style="font-size:11px;color:var(--muted,#64748b)">To</span>
+    <input type="date" id="svc-to-date" style="padding:7px 8px;border:1px solid var(--border,#e2e8f0);border-radius:8px;font-size:13px;font-family:inherit" onchange="svcRangeCustom();onSvcSearchInput()">
+    <select id="svc-range" onchange="onSvcRangeChange()" title="Quick date range (part-name search)" style="padding:9px 10px;border:1px solid var(--border,#e2e8f0);border-radius:8px;font-size:13px;font-family:inherit"><option value="month">This month</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="ytd">Year to date</option><option value="custom">Custom dates</option></select>
+    <select id="svc-city-filter" onchange="onSvcCityChange();onSvcSearchInput()" style="padding:9px 10px;border:1px solid var(--border,#e2e8f0);border-radius:8px;font-size:13px;font-family:inherit"><option value="">All cities</option></select>
+    <select id="svc-hub-filter" onchange="onSvcSearchInput()" style="padding:9px 10px;border:1px solid var(--border,#e2e8f0);border-radius:8px;font-size:13px;font-family:inherit"><option value="">All hubs</option></select>
+    <select id="svc-cat-filter" onchange="onSvcSearchInput()" title="Category of the part (A, P, W, C, F)" style="padding:9px 10px;border:1px solid var(--border,#e2e8f0);border-radius:8px;font-size:13px;font-family:inherit"><option value="">All categories</option><option value="A">A &ndash; Wear &amp; tear</option><option value="P">P &ndash; Rider payable</option><option value="W">W &ndash; Warranty</option><option value="C">C &ndash; CTC</option><option value="F">F &ndash; Free of cost</option><option value="-">Uncategorised</option></select>
+    <button class="btn" id="svc-back-btn" style="display:none" onclick="goBackServiceHistory()">← Back</button>
+    <button class="btn" style="background:#dc2626;color:#fff;border-color:#dc2626" onclick="loadServiceHistory()">Apply Filters</button>
+    <button class="btn" onclick="clearServiceHistoryFilters()">Clear Filters</button>
+    <button class="btn" id="svc-export-btn" style="display:none" onclick="exportServiceHistoryCSV()">⬇ Export CSV</button>
+    <span id="svc-refreshed-at" style="font-size:11px;color:var(--muted2,#94a3b8);margin-left:auto"></span>
+  </div>
+  <div id="svc-mode-note" style="font-size:12px;margin-bottom:10px"></div>
+  <div id="svc-vehicle-profile"></div>
+  <div id="svc-kpis"></div>
+  <div id="svc-history-results"><div class="empty" style="padding:24px;color:var(--muted,#64748b)">Enter a registration number, bike ID or job card number, or a part name, to search.</div></div>
+</div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -145,16 +177,27 @@ const inr = n => n == null || n === '' ? '–' : '₹' + Math.round(+n).toLocale
 const dFmt = d => d ? new Date(d).toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'2-digit', timeZone:'Asia/Kolkata'}) : '–';
 const CAT_NAME = {A:'Wear & tear', P:'Rider-payable', W:'Warranty', F:'Free', C:'Customer'};
 function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', 3500); }
-function isAdmin() { try { return JSON.parse(localStorage.getItem('sb_session') || '{}').role === 'admin'; } catch (e) { return false; } }
-async function token() { return (window.authGetValidToken ? await window.authGetValidToken() : '') || (window.authGetToken ? window.authGetToken() : ''); }
+function isAdmin() { try { if (window.authIsAdmin && window.authIsAdmin()) return true; return JSON.parse(localStorage.getItem('sb_session') || '{}').role === 'admin'; } catch (e) { return false; } }
+function userToken() {
+  try {
+    const t = (JSON.parse(localStorage.getItem('sb_session') || '{}').access_token) || '';
+    if (!t) return ANON;
+    const exp = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp || 0;
+    return exp * 1000 > Date.now() + 30000 ? t : ANON;
+  } catch (e) { return ANON; }
+}
+// names the moved Service History code expects
+const SB = SB_URL;
+const HDR = { apikey: ANON };
+Object.defineProperty(HDR, 'Authorization', { enumerable: true, get: function () { return 'Bearer ' + userToken(); } });
 async function rpc(fn, body) {
-  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: ANON, Authorization: 'Bearer ' + await token(), 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: ANON, Authorization: 'Bearer ' + userToken(), 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
   const t = await r.text(); let d = null; try { d = t ? JSON.parse(t) : null; } catch (e) {}
   if (!r.ok) throw new Error((d && (d.message || d.hint)) || ('HTTP ' + r.status));
   return d;
 }
 async function rest(path) {
-  const r = await fetch(`${SB_URL}/rest/v1/${path}`, { headers: { apikey: ANON, Authorization: 'Bearer ' + await token() } });
+  const r = await fetch(`${SB_URL}/rest/v1/${path}`, { headers: { apikey: ANON, Authorization: 'Bearer ' + userToken() } });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
@@ -167,8 +210,16 @@ function download(name, rows) {
 }
 function showTab(t) {
   $('#tab-due').classList.toggle('hidden', t !== 'due'); $('#tab-hist').classList.toggle('hidden', t !== 'hist');
+  $('#hqtab-history').style.display = t === 'hist' ? '' : 'none';
+  document.querySelector('.wrap').classList.toggle('wide', t === 'hist');
   $('#tb-due').classList.toggle('on', t === 'due'); $('#tb-hist').classList.toggle('on', t === 'hist');
-  if (t === 'hist') setTimeout(() => $('#h-reg').focus(), 50);
+  if (t === 'hist' && !SVC_DIMS_INIT) { SVC_DIMS_INIT = true; loadSvcDims().then(loadServiceHistory); }
+}
+function openHist(reg) {
+  $('#svc-reg-input').value = reg;
+  const was = SVC_DIMS_INIT;
+  showTab('hist');
+  if (was) loadServiceHistory();
 }
 
 // ───────── PARTS DUE FOR REPLACEMENT ─────────
@@ -263,53 +314,449 @@ async function saveLife(bucket, i) {
   } catch (e) { toast('Could not save: ' + e.message); }
 }
 
-// ───────── SERVICE HISTORY ─────────
-let HIST = [];
-function openHist(reg) { $('#h-reg').value = reg; showTab('hist'); searchHist(); }
-async function searchHist() {
-  const reg = $('#h-reg').value.trim();
-  if (!reg) { toast('Enter a reg number'); return; }
-  $('#h-body').innerHTML = '<div class="empty"><span class="spin"></span>Loading…</div>';
-  try {
-    const res = await rpc('search_service_history', { p_reg_number: reg, p_limit: 1500 });
-    HIST = res.rows || [];
-    $('#h-exp').style.display = HIST.length ? '' : 'none';
-    if (!HIST.length) { $('#h-body').innerHTML = `<div class="empty">No part replacements found for <b>${esc(reg)}</b>.</div>`; return; }
-    renderHist();
-  } catch (e) { $('#h-body').innerHTML = `<div class="empty err">Could not load: ${esc(e.message)}</div>`; }
+loadDue();
+try { const q = new URLSearchParams(location.search).get('reg'); if (q) setTimeout(() => openHist(q), 0); } catch (e) {}
+</script>
+<script>
+// ── Service History: moved as-is from the HO approval queue (29 Dec 2026) ──
+let SVC_ROWS = [], SVC_REG = '', SVC_SORT = { col: 'date', dir: 'desc' }, SVC_PART_FILTER = '', SVC_MODE = 'reg';
+let SVC_DIMS_INIT = false, SVC_HUBS_BY_CITY = {};
+const SVC_CAT_LABEL = { A: ['A', '#fef2f2', '#b91c1c'], P: ['Rider payable', '#eff6ff', '#1d4ed8'], W: ['Warranty', '#f0fdf4', '#15803d'], F: ['Free', '#fefce8', '#a16207'], C: ['CTC', '#f5f3ff', '#6d28d9'] };
+
+let SVC_DEFAULT_FROM = '', SVC_DEFAULT_TO = '';
+async function loadSvcDims(){
+  // Default date range = this month, only meaningful in part-search mode
+  // (reg-number mode ignores dates entirely -- ties to reg-input's
+  // enabled/disabled state below).
+  var today = new Date(Date.now()+5.5*60*60*1000).toISOString().slice(0,10);
+  SVC_DEFAULT_FROM = today.slice(0,8)+'01';
+  SVC_DEFAULT_TO = today;
+  document.getElementById('svc-from-date').value = SVC_DEFAULT_FROM;
+  document.getElementById('svc-to-date').value = SVC_DEFAULT_TO;
+  try{
+    var r = await fetch(SB+'/rest/v1/rpc/get_parts_dims',{method:'POST',headers:{...HDR,'Content-Type':'application/json'},body:'{}'});
+    var d = await r.json();
+    SVC_HUBS_BY_CITY = {};
+    (d.hubs||[]).forEach(function(h){ if(!h.city) return; if(!SVC_HUBS_BY_CITY[h.city]) SVC_HUBS_BY_CITY[h.city]=[]; SVC_HUBS_BY_CITY[h.city].push(h.hub); });
+    var citySel = document.getElementById('svc-city-filter');
+    citySel.innerHTML = '<option value="">All cities</option>' + (d.cities||[]).slice().sort().map(function(c){ return '<option value="'+esc(c)+'">'+esc(c)+'</option>'; }).join('');
+  }catch(e){ /* dropdowns just stay at "All" if this fails -- not fatal */ }
 }
-function renderHist() {
-  if (!HIST.length) return;
-  const f = $('#h-part').value.trim().toLowerCase();
-  const rows = HIST.filter(r => !f || (r.item_name || '').toLowerCase().includes(f));
-  const jcs = new Map();
-  rows.forEach(r => { const k = r.reg_number + '|' + (r.job_card_number || r.date); if (!jcs.has(k)) jcs.set(k, []); jcs.get(k).push(r); });
-  const list = [...jcs.values()].sort((a, b) => new Date(b[0].date) - new Date(a[0].date));
-  const spend = rows.reduce((s, r) => s + (+r.amount || 0), 0);
-  const last = rows.length ? rows.reduce((m, r) => new Date(r.date) > new Date(m) ? r.date : m, rows[0].date) : null;
-  const maxOdo = rows.reduce((m, r) => Math.max(m, +r.odo || 0), 0);
-  const regs = [...new Set(rows.map(r => r.reg_number))];
-  const hd = `<div class="kpis">
-    <div class="kpi"><div class="l">Bike</div><div class="v" style="font-size:20px">${esc(regs.slice(0, 2).join(', '))}${regs.length > 2 ? ' +' + (regs.length - 2) : ''}</div><div class="s">${esc(rows[0] ? [rows[0].city, rows[0].hub].filter(Boolean).join(' · ') : '')}</div></div>
-    <div class="kpi"><div class="l">Job cards</div><div class="v">${nf(list.length)}</div><div class="s">with parts</div></div>
-    <div class="kpi"><div class="l">Part lines</div><div class="v">${nf(rows.length)}</div><div class="s">${esc(inr(spend))} parts value</div></div>
-    <div class="kpi"><div class="l">Last service</div><div class="v" style="font-size:20px">${esc(dFmt(last))}</div><div class="s">highest odometer ${nf(maxOdo)} km</div></div></div>`;
-  const body = list.map(g => {
-    const h = g[0];
-    return `<div class="jc"><div class="jc-h"><div><b>${esc(dFmt(h.date))}</b> <span class="muted small">&nbsp;JC ${esc(h.job_card_number || '–')} · ${esc(h.submission_type || '')}</span></div>
-      <div class="muted small">${esc(h.hub || '')} · odometer ${nf(h.odo)} km${h.technician ? ' · ' + esc(h.technician) : ''}</div></div>
-      <div class="tbl"><table><tbody>${g.map(r => `<tr><td>${esc(r.item_name)} ${r.dms_cat ? `<span class="cat cat-${esc(r.dms_cat)}" title="${esc(CAT_NAME[r.dms_cat] || r.dms_cat)}">${esc(r.dms_cat)}</span>` : ''}</td>
-        <td class="muted small">${r.replacement_no ? `Replacement ${nf(r.replacement_no)} of ${nf(r.replacement_total)}` : ''}</td>
-        <td class="num">Qty ${nf(r.qty)}</td><td class="num">${esc(inr(r.amount))}</td></tr>`).join('')}</tbody></table></div></div>`;
-  }).join('');
-  $('#h-body').innerHTML = hd + (body || '<div class="empty">No parts match that filter.</div>');
+function onSvcCityChange(){
+  var city = document.getElementById('svc-city-filter').value;
+  var hubSel = document.getElementById('svc-hub-filter');
+  var hubs = city ? (SVC_HUBS_BY_CITY[city]||[]).slice().sort() : Object.values(SVC_HUBS_BY_CITY).flat().sort();
+  hubSel.innerHTML = '<option value="">All hubs</option>' + hubs.map(function(h){ return '<option value="'+esc(h)+'">'+esc(h)+'</option>'; }).join('');
 }
-function exportHist() {
-  download('service_history.csv', HIST.map(r => ({ reg_number: r.reg_number, date: r.date, job_card: r.job_card_number, type: r.submission_type, city: r.city, hub: r.hub,
-    odometer: r.odo, item: r.item_name, category: r.dms_cat, qty: r.qty, amount: r.amount, technician: r.technician, replacement_no: r.replacement_no, replacement_of: r.replacement_total })));
+function svcRangeCustom(){ var s = document.getElementById('svc-range'); if(s) s.value = 'custom'; }
+function onSvcRangeChange(){
+  var v = document.getElementById('svc-range').value;
+  if(v === 'custom') return;
+  var t = new Date(Date.now()+5.5*60*60*1000), today = t.toISOString().slice(0,10), from;
+  if(v === 'month') from = today.slice(0,8)+'01';
+  else if(v === 'ytd') from = today.slice(0,4)+'-01-01';
+  else { var d = new Date(t.getTime()); d.setUTCDate(d.getUTCDate()-(+v-1)); from = d.toISOString().slice(0,10); }
+  document.getElementById('svc-from-date').value = from;
+  document.getElementById('svc-to-date').value = today;
+  onSvcSearchInput();
+}
+function clearServiceHistoryFilters(){
+  document.getElementById('svc-reg-input').value = '';
+  document.getElementById('svc-part-filter').value = '';
+  document.getElementById('svc-city-filter').value = '';
+  onSvcCityChange(); // rebuild the hub list back to "all cities" scope
+  document.getElementById('svc-hub-filter').value = '';
+  document.getElementById('svc-from-date').value = SVC_DEFAULT_FROM;
+  document.getElementById('svc-to-date').value = SVC_DEFAULT_TO;
+  document.getElementById('svc-cat-filter').value = '';
+  document.getElementById('svc-range').value = 'month';
+  // A drill-down's saved "previous state" is only meaningful relative to
+  // where you drilled in from -- clearing filters is a fresh start, so any
+  // pending Back target is stale and would otherwise resurrect filters
+  // you just explicitly cleared.
+  SVC_PREV_STATE = null;
+  document.getElementById('svc-back-btn').style.display = 'none';
+  loadServiceHistory();
 }
 
-loadDue();
+function captureSvcState(){
+  return {
+    reg: document.getElementById('svc-reg-input').value,
+    part: document.getElementById('svc-part-filter').value,
+    city: document.getElementById('svc-city-filter').value,
+    hub: document.getElementById('svc-hub-filter').value,
+    from: document.getElementById('svc-from-date').value,
+    to: document.getElementById('svc-to-date').value,
+    cat: document.getElementById('svc-cat-filter').value,
+    range: document.getElementById('svc-range').value,
+  };
+}
+function applySvcState(s){
+  document.getElementById('svc-reg-input').value = s.reg;
+  document.getElementById('svc-part-filter').value = s.part;
+  document.getElementById('svc-city-filter').value = s.city;
+  onSvcCityChange();
+  document.getElementById('svc-hub-filter').value = s.hub;
+  document.getElementById('svc-from-date').value = s.from;
+  document.getElementById('svc-to-date').value = s.to;
+  if(s.cat !== undefined) document.getElementById('svc-cat-filter').value = s.cat;
+  if(s.range) document.getElementById('svc-range').value = s.range;
+}
+// Click a vehicle's reg number in a multi-vehicle result (part search, or a
+// partial reg match like "BLR") to drill into just that vehicle's full
+// history. Saves the view you were on so "← Back" can restore it exactly --
+// one level, not a full stack, matching what was asked.
+function drillIntoVehicle(reg){
+  SVC_PREV_STATE = captureSvcState();
+  document.getElementById('svc-reg-input').value = reg;
+  document.getElementById('svc-back-btn').style.display = '';
+  loadServiceHistory();
+  document.getElementById('svc-history-results').scrollIntoView({behavior:'smooth', block:'start'});
+}
+function goBackServiceHistory(){
+  if(!SVC_PREV_STATE) return;
+  applySvcState(SVC_PREV_STATE);
+  SVC_PREV_STATE = null;
+  document.getElementById('svc-back-btn').style.display = 'none';
+  loadServiceHistory();
+}
+
+// Live search, debounced -- no Search button. Reg-number takes priority:
+// as soon as it has 2+ characters, date/part filters are disabled (greyed
+// out) since reg-mode ignores them entirely and shows every date for any
+// matching vehicle. With reg empty, typing a part name (2+ chars) or
+// changing date/city/hub searches across all vehicles instead.
+var SVC_DEBOUNCE = null;
+function onSvcSearchInput(){
+  var reg = document.getElementById('svc-reg-input').value.trim();
+  var partBox = document.getElementById('svc-part-filter');
+  var fromBox = document.getElementById('svc-from-date');
+  var toBox = document.getElementById('svc-to-date');
+  var regActive = reg.length >= 2;
+  // Part/date stay editable even while a reg-number search is active --
+  // they're simply not sent to the query in that mode (see below), so you
+  // can freely set them up in advance for when you clear the reg number.
+  updateSvcModeNote(reg, partBox.value.trim());
+
+  clearTimeout(SVC_DEBOUNCE);
+  SVC_DEBOUNCE = setTimeout(function(){
+    var part = partBox.value.trim();
+    // No minimum-length gate when both are empty: with nothing typed,
+    // this is just "show everything" (respecting date/city/hub, which
+    // default to this month/all) ordered by date desc, same as any
+    // other filtered view -- not a separate empty state.
+    if(regActive || part.length >= 2 || (!reg && !part)){ loadServiceHistory(); }
+  }, 400);
+}
+function updateSvcModeNote(reg, part){
+  var el = document.getElementById('svc-mode-note');
+  if(!el) return;
+  if(reg.length >= 2 && part){
+    el.innerHTML = '<span style="color:var(--muted,#64748b)">Showing parts matching "'+esc(part)+'" on vehicles matching "'+esc(reg)+'" — all dates (date/city/hub filters don\'t apply while a reg number is set).</span>';
+  } else if(reg.length >= 2){
+    el.innerHTML = '<span style="color:var(--muted,#64748b)">Searching by registration / bike ID / job card — date/city/hub filters don\'t apply in this mode.</span>';
+  } else {
+    el.textContent = '';
+  }
+}
+
+// Filters by part name only -- counts used for the "⟳×N" repeat badge stay
+// keyed off the FULL unfiltered history (see renderSvcTable), so filtering
+// down to one part doesn't make its own repeat count look wrong.
+function getFilteredSvcRows(){
+  if(!SVC_PART_FILTER) return SVC_ROWS;
+  return SVC_ROWS.filter(function(r){ return (r.item_name||'').toLowerCase().indexOf(SVC_PART_FILTER)>=0; });
+}
+function applyServicePartFilter(){
+  SVC_PART_FILTER = document.getElementById('svc-part-filter').value.trim().toLowerCase();
+  if(!SVC_ROWS.length) return;
+  renderSvcKpis();
+  renderVehicleProfile();
+  renderSvcTable();
+}
+
+let SVC_TOTAL_COUNT = 0;
+let SVC_CACHE_UPDATED_AT = null;
+let SVC_REQ_SEQ = 0;
+let SVC_PREV_STATE = null;
+async function loadServiceHistory(){
+  var mySeq = ++SVC_REQ_SEQ; // this request's ticket number
+  var reg = document.getElementById('svc-reg-input').value.trim();
+  var partQuery = document.getElementById('svc-part-filter').value.trim();
+  var city = document.getElementById('svc-city-filter').value;
+  var hub = document.getElementById('svc-hub-filter').value;
+  var fromDate = document.getElementById('svc-from-date').value;
+  var toDate = document.getElementById('svc-to-date').value;
+  var cat = document.getElementById('svc-cat-filter').value;
+  var box = document.getElementById('svc-history-results');
+  var kpiBox = document.getElementById('svc-kpis');
+  document.getElementById('svc-export-btn').style.display = 'none';
+
+  SVC_MODE = reg.length >= 2 ? 'reg' : 'part';
+  updateSvcModeNote(reg, partQuery);
+  var isUnmodifiedDefault = SVC_MODE==='part' && !partQuery && !city && !hub && fromDate===SVC_DEFAULT_FROM && toDate===SVC_DEFAULT_TO && !cat;
+  box.innerHTML='<div class="empty" style="padding:24px"><span class="spin"></span>Loading service history…</div>';
+  kpiBox.innerHTML='';
+  try{
+    var result;
+    if(isUnmodifiedDefault){
+      // Fast path: this exact view (this month, no filters) is refreshed
+      // every 20 minutes by a background job and read from a small cache
+      // table instead of running the full live query -- cuts an ~17s load
+      // down to under 2s. Any actual filter/search still goes live below,
+      // since only this one specific "nothing filtered" case can be
+      // usefully pre-computed.
+      var cr = await fetch(SB+'/rest/v1/rpc/get_svc_history_month_cache',{method:'POST',headers:{...HDR,'Content-Type':'application/json'},body:'{}'});
+      if(mySeq !== SVC_REQ_SEQ) return;
+      if(!cr.ok) throw new Error('cache read failed');
+      var cacheResult = await cr.json();
+      if(mySeq !== SVC_REQ_SEQ) return;
+      result = cacheResult.data;
+      SVC_CACHE_UPDATED_AT = cacheResult.updated_at;
+    } else {
+      SVC_CACHE_UPDATED_AT = null;
+      var r=await fetch(SB+'/rest/v1/rpc/search_service_history',{method:'POST',headers:{...HDR,'Content-Type':'application/json'},body:JSON.stringify({
+        p_reg_number: SVC_MODE==='reg' ? reg : null,
+        p_item_name: partQuery || null,
+        p_city: SVC_MODE==='part' && city ? [city] : null,
+        p_hub: SVC_MODE==='part' && hub ? [hub] : null,
+        p_from: SVC_MODE==='part' ? (fromDate||null) : null,
+        p_to: SVC_MODE==='part' ? (toDate||null) : null,
+        p_cat: cat ? [cat] : null,
+        p_limit: SVC_MODE==='part' ? 6000 : 1500,
+      })});
+      // A newer search has been fired (and possibly already rendered) while
+      // this one was in flight -- e.g. the unfiltered "browse all" request is
+      // slow, and the user typed a reg number before it came back. Discard
+      // this response rather than let a stale, slower result silently
+      // overwrite a more recent, correct one on screen.
+      if(mySeq !== SVC_REQ_SEQ) return;
+      if(!r.ok){ box.innerHTML='<div class="empty" style="padding:24px;color:#dc2626">⚠ Could not load — try again.</div>'; return; }
+      result = await r.json();
+      if(mySeq !== SVC_REQ_SEQ) return; // also re-check after the (slower) .json() parse
+    }
+    var rows = result.rows || [];
+    SVC_TOTAL_COUNT = result.total_count || rows.length;
+    SVC_REG = SVC_MODE==='reg' ? reg : '';
+    if(!rows.length){
+      var noneMsg = SVC_MODE==='reg' ? 'No matches for <b>'+esc(reg)+'</b>'+(partQuery?' with part <b>"'+esc(partQuery)+'"</b>':'')+'.'
+        : (partQuery || city || hub || cat) ? 'No matches'+(partQuery?' for <b>"'+esc(partQuery)+'"</b>':'')+(city?' in '+esc(city):'')+(hub?' / '+esc(hub):'')+' in this date range.'
+        : 'No parts found in this date range.';
+      box.innerHTML = '<div class="empty" style="padding:24px">'+noneMsg+'</div>';
+      return;
+    }
+    SVC_ROWS = rows;
+    document.getElementById('svc-export-btn').style.display = '';
+    renderSvcKpis();
+    renderVehicleProfile();
+    renderSvcTable();
+    renderSvcRefreshedAt();
+  }catch(e){ if(mySeq===SVC_REQ_SEQ) box.innerHTML='<div class="empty" style="padding:24px;color:#dc2626">⚠ Could not load — try again.</div>'; }
+}
+
+// Quiet 2-min auto-refresh: re-fetches the currently-searched vehicle's data
+// without touching the reg input, part filter, or sort state, and never
+// clobbers the screen on a transient failure -- last good data just stays up.
+async function refreshServiceHistoryQuiet(){
+  if(SVC_MODE !== 'reg' || !SVC_REG || document.getElementById('hqtab-history').style.display==='none') return;
+  try{
+    var r=await fetch(SB+'/rest/v1/rpc/search_service_history',{method:'POST',headers:{...HDR,'Content-Type':'application/json'},body:JSON.stringify({p_reg_number:SVC_REG})});
+    if(!r.ok) return;
+    var result=await r.json();
+    SVC_ROWS = result.rows || [];
+    SVC_TOTAL_COUNT = result.total_count || SVC_ROWS.length;
+    renderSvcKpis();
+    renderVehicleProfile();
+    renderSvcTable();
+    renderSvcRefreshedAt();
+  }catch(e){ /* silent -- keep showing last good data */ }
+}
+function renderSvcRefreshedAt(){
+  var el=document.getElementById('svc-refreshed-at');
+  if(!el) return;
+  if(SVC_CACHE_UPDATED_AT){
+    var t = new Date(SVC_CACHE_UPDATED_AT).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'});
+    el.innerHTML = 'Cached as of '+t+' <span title="This default view refreshes every 20 minutes in the background for speed. Type a reg number or part name for a live, up-to-the-minute search." style="cursor:help;color:var(--muted2,#94a3b8)">ⓘ</span>';
+  } else {
+    el.textContent='Refreshed '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'});
+  }
+}
+setInterval(refreshServiceHistoryQuiet, 120000); // auto-refresh every 2 minutes, mirrors the Queue tab's cadence
+
+// Current odometer comes from bike_fleet.current_odometer (the fleet list), not from the
+// latest JC, which can be weeks old. Cached per reg so re-renders don't refetch.
+var SVC_FLEET_ODO = {};
+function fetchFleetOdo(reg){
+  if(SVC_FLEET_ODO[reg] !== undefined) return Promise.resolve(SVC_FLEET_ODO[reg]);
+  return fetch(SB+'/rest/v1/bike_fleet?select=current_odometer&reg_number=eq.'+encodeURIComponent(reg)+'&limit=1',
+    {headers:{apikey:ANON, Authorization:'Bearer '+ANON}})
+    .then(function(r){ return r.ok ? r.json() : []; })
+    .then(function(d){ var v = (d && d[0] && d[0].current_odometer!=null && Number(d[0].current_odometer)>0) ? Number(d[0].current_odometer) : null; SVC_FLEET_ODO[reg]=v; return v; })
+    .catch(function(){ return null; });
+}
+function renderVehicleProfile(){
+  var el = document.getElementById('svc-vehicle-profile');
+  var rows = getFilteredSvcRows();
+  var distinctRegs = new Set(rows.map(function(r){ return r.reg_number; }));
+  // Only makes sense for exactly one vehicle -- a broader reg substring
+  // (e.g. "BLR") or a part-name search across many vehicles has no single
+  // "this vehicle" to summarize, so this stays hidden in those cases.
+  if(distinctRegs.size !== 1 || !rows.length){ el.innerHTML=''; return; }
+  var reg = rows[0].reg_number;
+  var totalSpend = rows.reduce(function(s,r){ return s + (r.amount||0); }, 0);
+  var totalRepairs = new Set(rows.map(function(r){ return r.job_card_number; })).size;
+  // "Current" odometer = the reading from whichever row has the latest
+  // date, not just rows[0] -- the table may currently be sorted by a
+  // different column.
+  var latestRow = rows.reduce(function(best,r){
+    if(r.odo==null) return best;
+    if(!best || !r.date) return r;
+    return (new Date(r.date) > new Date(best.date)) ? r : best;
+  }, null);
+  var lastJcOdo = latestRow && latestRow.odo!=null ? Number(latestRow.odo) : null;
+  var lastJcDate = latestRow && latestRow.date ? new Date(latestRow.date).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'2-digit'}) : '';
+  var lastJcText = lastJcOdo!=null ? 'Last JC: '+lastJcOdo.toLocaleString('en-IN')+' km'+(lastJcDate?' on '+lastJcDate:'') : 'No odometer on JCs';
+  var cached = SVC_FLEET_ODO[reg];
+  var currentOdo = cached ? cached.toLocaleString('en-IN')+' km' : (cached===null ? '—' : '…');
+  if(cached === undefined){
+    fetchFleetOdo(reg).then(function(){
+      // re-render only if the same single vehicle is still on screen
+      var r2 = getFilteredSvcRows();
+      if(r2.length && r2[0].reg_number===reg && new Set(r2.map(function(x){return x.reg_number;})).size===1) renderVehicleProfile();
+    });
+  }
+  el.innerHTML =
+    '<div style="background:linear-gradient(135deg,#fef2f2,#fff);border:1px solid #fecaca;border-radius:10px;padding:14px 18px;margin-bottom:14px;display:flex;align-items:center;gap:28px;flex-wrap:wrap">' +
+    '<div><div style="font-size:11px;color:var(--muted,#64748b);text-transform:uppercase;letter-spacing:.04em;font-weight:600">Vehicle</div><div style="font-size:20px;font-weight:800;color:#0f172a">'+esc(reg)+'</div></div>' +
+    '<div><div style="font-size:11px;color:var(--muted,#64748b);text-transform:uppercase;letter-spacing:.04em;font-weight:600">Current Odometer</div><div style="font-size:17px;font-weight:700">'+currentOdo+'</div><div style="font-size:11px;color:var(--muted,#64748b)">'+esc(lastJcText)+'</div></div>' +
+    '<div><div style="font-size:11px;color:var(--muted,#64748b);text-transform:uppercase;letter-spacing:.04em;font-weight:600">Lifetime Spend</div><div style="font-size:17px;font-weight:700">₹'+Math.round(totalSpend).toLocaleString('en-IN')+'</div></div>' +
+    '<div><div style="font-size:11px;color:var(--muted,#64748b);text-transform:uppercase;letter-spacing:.04em;font-weight:600">Total Repairs (Job Cards)</div><div style="font-size:17px;font-weight:700">'+totalRepairs+'</div></div>' +
+    '</div>';
+}
+function renderSvcKpis(){
+  var rows = getFilteredSvcRows();
+  var totalAmount = rows.reduce(function(s,r){ return s + (r.amount||0); }, 0);
+  var uniqueJCs = new Set(rows.map(function(r){ return r.job_card_number; })).size;
+  var dates = rows.map(function(r){ return r.date; }).filter(Boolean).sort();
+  var first = dates.length ? new Date(dates[0]).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+  var last = dates.length ? new Date(dates[dates.length-1]).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+  var counts = {}; rows.forEach(function(r){ var k=r.reg_number+'|'+r.item_name; counts[k] = (counts[k]||0)+1; });
+  var repeats = Object.values(counts).filter(function(c){ return c>1; }).length;
+  document.getElementById('svc-kpis').innerHTML =
+    '<div class="kpi-grid" style="grid-template-columns:repeat(5,1fr)">' +
+    '<div class="kpi-tile"><div class="kpi-label">Total Parts Replaced</div><div class="kpi-val">'+rows.length+'</div></div>' +
+    '<div class="kpi-tile"><div class="kpi-label">Unique Job Cards</div><div class="kpi-val">'+uniqueJCs+'</div></div>' +
+    '<div class="kpi-tile"><div class="kpi-label">Total Spend</div><div class="kpi-val">₹'+Math.round(totalAmount).toLocaleString('en-IN')+'</div></div>' +
+    '<div class="kpi-tile"><div class="kpi-label">Parts Repeated on Same Vehicle</div><div class="kpi-val" style="color:'+(repeats>0?'#dc2626':'inherit')+'">'+repeats+'</div></div>' +
+    '<div class="kpi-tile"><div class="kpi-label">First → Last Service</div><div class="kpi-val" style="font-size:14px;font-weight:600">'+first+' → '+last+'</div></div>' +
+    '</div>';
+}
+
+function sortSvcBy(col){
+  if(SVC_SORT.col===col){ SVC_SORT.dir = SVC_SORT.dir==='asc'?'desc':'asc'; }
+  else { SVC_SORT = { col:col, dir: col==='date'?'desc':'asc' }; }
+  renderSvcTable();
+}
+
+function renderSvcTable(){
+  var box = document.getElementById('svc-history-results');
+  var counts = {}; SVC_ROWS.forEach(function(r){ var k=r.reg_number+'|'+r.item_name; counts[k] = (counts[k]||0)+1; });
+  SVC_ROWS.forEach(function(r){ r.repeat_count = counts[r.reg_number+'|'+r.item_name] || 1; });
+  var col = SVC_SORT.col, dir = SVC_SORT.dir, mult = dir==='asc'?1:-1;
+  var filtered = getFilteredSvcRows();
+  if(SVC_PART_FILTER && !filtered.length){
+    box.innerHTML = '<div class="empty" style="padding:24px">No parts matching "'+esc(SVC_PART_FILTER)+'"'+(SVC_MODE==='reg' ? ' for <b>'+esc(SVC_REG)+'</b>' : '')+'.</div>';
+    return;
+  }
+  var rows = filtered.slice().sort(function(a,b){
+    var av=a[col], bv=b[col];
+    if(av==null && bv==null) return 0;
+    if(av==null) return 1;
+    if(bv==null) return -1;
+    if(typeof av==='string') return av.localeCompare(bv)*mult;
+    return (av-bv)*mult;
+  });
+  var arrow = function(c){ return c===col ? (dir==='asc'?' ▲':' ▼') : ''; };
+  var th = function(label, key, numeric, tip){ return '<th class="'+(numeric?'num ':'')+'svc-sortable" onclick="sortSvcBy(\''+key+'\')"'+(tip?' title="'+esc(tip)+'"':'')+' style="cursor:pointer;user-select:none">'+esc(label)+arrow(key)+'</th>'; };
+
+  var svcPartVal = document.getElementById('svc-part-filter').value.trim();
+  var contextLabel = SVC_MODE==='part'
+    ? ('across all vehicles'+(svcPartVal ? ' for <b>"'+esc(svcPartVal)+'"</b>' : ''))
+    : ('matching reg <b>'+esc(SVC_REG)+'</b>'+(svcPartVal ? ' with part <b>"'+esc(svcPartVal)+'"</b>' : ''));
+  var truncNote = SVC_TOTAL_COUNT > rows.length ? ' — <span style="color:#b45309;font-weight:600">showing most recent '+rows.length.toLocaleString('en-IN')+' of '+SVC_TOTAL_COUNT.toLocaleString('en-IN')+', narrow with dates/city/hub/category to see the rest</span>' : '';
+  var html = '<div style="font-size:12px;color:var(--muted,#64748b);margin-bottom:8px">Showing '+rows.length+' part'+(rows.length===1?'':'s')+' '+contextLabel+truncNote+' — click any column to sort, repeated parts highlighted</div>';
+  html += '<div style="overflow-x:auto"><table><thead><tr>'+
+    th('Reg Number','reg_number',false) +
+    th('Job Card Number','job_card_number',false)+th('Job Opened','job_opened_date',false)+th('Date','date',false)+th('City','city',false)+th('Hub','hub',false)+
+    th('ODO','odo',true)+th('Submission Type','submission_type',false)+th('Item Name','item_name',false)+
+    th('Replacement no.','replacement_no',true,'Which time this part was fitted on this vehicle: 1 = first on record, 2 = second, and so on, with the total after "of". Counted over the whole history of the vehicle, not only the rows shown, and same-day duplicate job cards count once.')+
+    th('Repeats (this vehicle)','repeat_count',true)+
+    th('Category','dms_cat',false)+th('Qty','qty',true)+th('Amount (₹)','amount',true)+th('Rider Paid','rider_payment',false,RIDER_PAY_TIP)+th('Technician','technician',false)+th('HO User','ho_user',false)+th('HO Approval Remarks','ho_approval_remarks',false)+
+    '</tr></thead><tbody>';
+  rows.forEach(function(r){
+    var d = r.date ? new Date(r.date).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+    var dOpened = r.job_opened_date ? new Date(r.job_opened_date).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+    var repeatCount = r.repeat_count || 1;
+    var isRepeat = repeatCount > 1;
+    var cat = r.dms_cat && SVC_CAT_LABEL[r.dms_cat];
+    var catBadge = cat ? '<span style="background:'+cat[1]+';color:'+cat[2]+';padding:2px 8px;border-radius:5px;font-size:11px;font-weight:600;white-space:nowrap">'+cat[0]+'</span>' : '<span style="color:var(--muted,#64748b)">—</span>';
+    html += '<tr'+(isRepeat?' style="background:#fffbeb"':'')+'>'+
+      '<td><a href="#" onclick="drillIntoVehicle('+"'"+esc(r.reg_number||'').replace(/'/g,"\\'")+"'"+');return false;" style="font-weight:600;color:var(--red,#dc2626);text-decoration:none" title="See only this vehicle\'s full history">'+esc(r.reg_number||'—')+'</a></td>' +
+      '<td>'+esc(r.job_card_number||'—')+'</td><td>'+dOpened+'</td><td>'+d+'</td><td>'+esc(r.city||'—')+'</td><td>'+esc(r.hub||'—')+'</td>'+
+      '<td class="num">'+(r.odo!=null?Number(r.odo).toLocaleString('en-IN'):'—')+'</td>'+
+      '<td>'+esc(r.submission_type||'—')+'</td>'+
+      '<td>'+esc(r.item_name||'—')+(r.is_early_replacement?' <span title="Replaced at '+Number(r.km_on_part).toLocaleString('en-IN')+' km \u2014 expected life is '+Number(r.expected_life_km).toLocaleString('en-IN')+' km" style="background:#fef2f2;color:#b91c1c;padding:1px 7px;border-radius:5px;font-size:10px;font-weight:700;white-space:nowrap">⚠ EARLY</span>':'')+'</td>'+
+      svcReplacementCell(r)+
+      '<td class="num">'+(isRepeat?'<span title="Replaced '+repeatCount+' times on this vehicle" style="color:#b45309;font-weight:700">'+repeatCount+'</span>':'1')+'</td>'+
+      '<td>'+catBadge+'</td>'+
+      '<td class="num">'+(r.qty!=null?r.qty:'—')+'</td>'+
+      '<td class="num">'+(r.amount!=null?'₹'+Number(r.amount).toLocaleString('en-IN'):'—')+'</td>'+
+      riderPaidCell(r)+
+      '<td>'+esc(r.technician||'—')+'</td><td>'+esc(r.ho_user||'—')+'</td><td>'+esc(r.ho_approval_remarks||'—')+'</td></tr>';
+  });
+  html += '</tbody></table></div>';
+  box.innerHTML = html;
+}
+
+var RIDER_PAY={paid:['Paid','#15803d','#dcfce7'],partly_paid:['Partly paid','#b45309','#fef3c7'],not_paid:['Not paid','#b91c1c','#fee2e2'],no_fee_raised:['Fee not raised','#b45309','#fef3c7']};
+var RIDER_PAY_CSV={paid:'Paid',partly_paid:'Partly paid',not_paid:'Not paid',no_fee_raised:'Fee not raised',na:'Not charged to rider'};
+var RIDER_PAY_TIP='Whether the rider has paid for this part. Paid = the rider paid. Partly paid = some lines paid, some not. Not paid = charged to the rider, not paid yet. Fee not raised = marked as charged to the rider but no damage fee was raised on the job card. A dash = not charged to riders (wear and tear, CTC or warranty). Hover a value to see the damage fee on the job card.';
+function riderPaidText(s){ return s==null?'':(RIDER_PAY_CSV[s]||''); }
+function riderPaidCell(r){
+  var s=r.rider_payment;
+  if(s==null||s==='na') return '<td style="color:var(--muted,#94a3b8)">—</td>';
+  var x=RIDER_PAY[s]; if(!x) return '<td>—</td>';
+  var tip=(r.fee_total!=null)?'Damage fee on this job card: ₹'+Number(r.fee_total).toLocaleString('en-IN')+', paid ₹'+Number(r.fee_paid||0).toLocaleString('en-IN'):(s==='no_fee_raised'?'Marked as charged to the rider, but no damage fee was raised on this job card':'');
+  return '<td'+(tip?' title="'+esc(tip)+'"':'')+' style="white-space:nowrap"><span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:'+x[2]+';color:'+x[1]+'">'+x[0]+'</span></td>';
+}
+function svcReplacementCell(r){
+  var no=r.replacement_no, tot=r.replacement_total;
+  if(no==null) return '<td class="num"><span style="color:var(--muted,#64748b)">—</span></td>';
+  var tip='Replacement '+no+' of '+tot+': this part has been fitted '+tot+' time'+(tot===1?'':'s')+' on this vehicle (same-day duplicate job cards count once)';
+  if(!(tot>1)) return '<td class="num" title="'+esc(tip)+'">1</td>';
+  return '<td class="num" title="'+esc(tip)+'" style="white-space:nowrap"><span style="color:'+(no>1?'#b45309':'inherit')+';font-weight:'+(no>1?'700':'400')+'">'+no+'</span> <span style="color:var(--muted,#64748b);font-size:11px">of '+tot+'</span></td>';
+}
+function exportServiceHistoryCSV(){
+  var rows = getFilteredSvcRows();
+  if(!rows.length) return;
+  var cols = ['Reg Number','Chassis Number'].concat(['Job Card Number','Job Opened','Date','City','Hub','ODO','Submission Type','Item Name','Early Replacement?','Replacement No.','Replacement Total','Repeats (this vehicle)','Category','Qty','Amount (Rs)','Rider Paid','Technician','HO User','HO Approval Remarks']);
+  rows = rows.map(function(r){
+    var cat = r.dms_cat && SVC_CAT_LABEL[r.dms_cat] ? SVC_CAT_LABEL[r.dms_cat][0] : (r.dms_cat||'');
+    var earlyFlag = r.is_early_replacement ? ('Yes ('+r.km_on_part+' km vs '+r.expected_life_km+' km expected)') : '';
+    var base = [r.job_card_number||'', r.job_opened_date ? new Date(r.job_opened_date).toLocaleDateString('en-IN') : '', r.date ? new Date(r.date).toLocaleDateString('en-IN') : '', r.city||'', r.hub||'', r.odo!=null?r.odo:'', r.submission_type||'', r.item_name||'', earlyFlag, r.replacement_no!=null?r.replacement_no:'', r.replacement_total!=null?r.replacement_total:'', r.repeat_count||1, cat, r.qty!=null?r.qty:'', r.amount!=null?r.amount:'', riderPaidText(r.rider_payment), r.technician||'', r.ho_user||'', r.ho_approval_remarks||''];
+    return [r.reg_number||'', r.chassis_number||''].concat(base);
+  });
+  var csv = '\ufeff' + [cols].concat(rows).map(function(row){
+    return row.map(function(v){ return '"' + String(v).replace(/"/g,'""') + '"'; }).join(',');
+  }).join('\n');
+  var blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'service_history_' + SVC_REG.replace(/[^a-z0-9]+/gi,'_') + '.csv';
+  a.click();
+}
+
+
 </script>
 </body>
 </html>
