@@ -506,6 +506,7 @@ async function loadServiceHistory(){
   var isUnmodifiedDefault = SVC_MODE==='part' && !partQuery && !city && !hub && fromDate===SVC_DEFAULT_FROM && toDate===SVC_DEFAULT_TO && !cat;
   box.innerHTML='<div class="empty" style="padding:24px"><span class="spin"></span>Loading service history…</div>';
   kpiBox.innerHTML='';
+  var vpBox = document.getElementById('svc-vehicle-profile'); if(vpBox) vpBox.innerHTML=''; // clear the previous vehicle's card so it never sits above a different search
   try{
     var result;
     if(isUnmodifiedDefault){
@@ -548,6 +549,7 @@ async function loadServiceHistory(){
     SVC_TOTAL_COUNT = result.total_count || rows.length;
     SVC_REG = SVC_MODE==='reg' ? reg : '';
     if(!rows.length){
+      SVC_ROWS = [];
       var noneMsg = SVC_MODE==='reg' ? 'No matches for <b>'+esc(reg)+'</b>'+(partQuery?' with part <b>"'+esc(partQuery)+'"</b>':'')+'.'
         : (partQuery || city || hub || cat) ? 'No matches'+(partQuery?' for <b>"'+esc(partQuery)+'"</b>':'')+(city?' in '+esc(city):'')+(hub?' / '+esc(hub):'')+' in this date range.'
         : 'No parts found in this date range.';
