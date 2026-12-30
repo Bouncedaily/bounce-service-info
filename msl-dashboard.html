@@ -550,6 +550,7 @@ body { overflow:auto!important; }
         <div class="fg">
           <label>&nbsp;</label>
           <button type="button" onclick="downloadPartGrouping()" title="Every part group and refurb + new pair: group name, the parts inside it, and their current stock and MSL" style="font:inherit;font-size:12px;font-weight:600;padding:7px 12px;border:1px solid var(--border2,#d1d5db);border-radius:6px;background:var(--card,#fff);cursor:pointer;white-space:nowrap"><i class="ti ti-download" style="font-size:14px;vertical-align:-2px"></i> Part grouping</button>
+          <button type="button" onclick="downloadNeedsGrouping()" title="Parts in hub stock that are not in any group yet, each with the group it most likely belongs to (by name) - check and send back to add them" style="font:inherit;font-size:12px;font-weight:600;padding:7px 12px;border:1px solid var(--border2,#d1d5db);border-radius:6px;background:var(--card,#fff);cursor:pointer;white-space:nowrap"><i class="ti ti-download" style="font-size:14px;vertical-align:-2px"></i> Needs grouping</button>
         </div>
         <div class="fg">
           <label>Search part</label>
@@ -2307,6 +2308,46 @@ async function downloadPartGrouping() {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv' }));
     a.download = 'part_grouping.csv'; a.click();
   } catch (e) { alert('Could not build the part grouping file: ' + e.message); }
+}
+
+// ---- Download: parts in stock that are not in any group yet, with a suggested group (by name) ----
+async function downloadNeedsGrouping() {
+  const H = { apikey: INFO_KEY, Authorization: 'Bearer ' + INFO_KEY };
+  try {
+    const [pm, hm] = await Promise.all([
+      fetch(`${INFO_URL}/rest/v1/part_master?select=part_number,part_name,part_grouping,category&limit=5000`, { headers: H }).then(r => r.json()),
+      fetch(`${INFO_URL}/rest/v1/hub_msl?select=hub_name,part_number,part_name,closing_stock,msl_qty&hub_name=not.ilike.*RPDC*&hub_name=neq.Gurugram&limit=10000`, { headers: H }).then(r => r.json())
+    ]);
+    if (!Array.isArray(pm) || !Array.isArray(hm)) throw new Error('data not available');
+    const num = v => (v == null || v === '') ? 0 : (+v || 0);
+    const FRAMES = new Set(['M-0000001XX-00','M-0000665XX-00','M-0001480XX-00','M-0001534XX-00','M-0001535XX-00','M-0001670XX-00','M-0001688XX-00','M-0001770XX-00','M-0001534XX-01','M-0001535XX-01','M-0001670XX-01','M-0001770XX-01']);
+    const STOP = new Set(['refurbished','refurb','refrub','assy','assembly','set','sub','the','and','with','for','b2b','kb','ask','bajaj','gabriel','tvs','jk','arl','eurogrip','dura','pro','energy','ride','new','old']);
+    const toks = t => new Set(String(t || '').toLowerCase().split(/[^a-z0-9.\/]+/).filter(w => w.length > 1 && !STOP.has(w)));
+    const sim = (a, b) => { if (!a.size || !b.size) return 0; let c = 0; a.forEach(w => { if (b.has(w)) c++; }); return c / (a.size + b.size - c); };
+    const master = {}; const groups = {};              // part number -> row; group -> members
+    pm.forEach(x => { master[pgKey(x.part_number)] = x; if (x.part_grouping) (groups[x.part_grouping] = groups[x.part_grouping] || []).push(x); });
+    const gTok = {}; Object.keys(groups).forEach(g => { gTok[g] = [toks(g)].concat(groups[g].map(x => toks(x.part_name))); });
+    const agg = {};
+    hm.forEach(r => {
+      const k = pgKey(r.part_number); if (!k || k.startsWith('PRT') || FRAMES.has(k)) return;
+      const m = master[k]; if (m && m.part_grouping) return;      // already in a group
+      const a = agg[k] || (agg[k] = { pn: r.part_number, name: r.part_name || (m && m.part_name) || '', cat: (m && m.category) || '', stock: 0, msl: 0, hubs: new Set() });
+      a.stock += num(r.closing_stock); a.msl += num(r.msl_qty); if (num(r.closing_stock) > 0 || num(r.msl_qty) > 0) a.hubs.add(r.hub_name);
+    });
+    const rows = [];
+    Object.values(agg).filter(a => a.stock > 0 || a.msl > 0).forEach(a => {
+      const t = toks(a.name); let best = null, score = 0;
+      Object.keys(gTok).forEach(g => { const sc = Math.max(...gTok[g].map(x => sim(t, x))); if (sc > score) { score = sc; best = g; } });
+      if (best && score >= 0.34) rows.push({ a, best, score, sib: groups[best].slice(0, 3).map(x => x.part_number).join(' | ') });
+    });
+    rows.sort((x, y) => y.score - x.score || String(x.a.pn).localeCompare(String(y.a.pn)));
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const lines = [['Part number', 'Part name', 'Category', 'Suggested group', 'Name match (0-1)', 'Some parts already in that group', 'Stock now (all hubs)', 'MSL (all hubs)', 'Hubs holding it', 'Add to suggested group? (Y / N / other group)'].map(q).join(',')];
+    rows.forEach(r => lines.push([r.a.pn, r.a.name, r.a.cat, r.best, r.score.toFixed(2), r.sib, r.a.stock, r.a.msl, r.a.hubs.size, ''].map(q).join(',')));
+    if (!rows.length) { alert('Every part in hub stock is either grouped or has no name close to a group - nothing to review.'); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv' }));
+    a.download = 'parts_needing_grouping.csv'; a.click();
+  } catch (e) { alert('Could not build the file: ' + e.message); }
 }
 
 async function load() {
