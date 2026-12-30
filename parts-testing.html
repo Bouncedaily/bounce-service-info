@@ -219,7 +219,7 @@ tr:hover td { background: var(--bg); }
     </div>
     <div style="display:flex;gap:8px">
       <span id="last-refresh" style="font-size:11px;color:var(--muted);margin-right:8px"></span>
-      <button class="btn-primary" id="refresh-btn" onclick="loadAll()"><i class="ti ti-refresh" style="font-size:12px;margin-right:4px"></i>Refresh</button>
+      <button class="btn-primary" id="refresh-btn" onclick="loadAll()" title="Reloads the saved data into this page. The data itself is rebuilt once a day at 8:15 am IST."><i class="ti ti-refresh" style="font-size:12px;margin-right:4px"></i>Reload</button>
     </div>
   </div>
 
@@ -255,10 +255,15 @@ tr:hover td { background: var(--bg); }
           <option value="Plant">Plant</option>
           <option value="Service Team">Service Team</option>
         </select></div>
+      <div class="fg"><label>Odometer</label><select id="f-odo" onchange="applyFilters()" title="Some replaced parts show a lower odometer at replacement than at fitting (the odometer was reset), so their km is not reliable.">
+          <option value="">All rows</option>
+          <option value="exclude">Exclude odometer resets</option>
+        </select></div>
       <button class="export-btn" type="button" id="f-clear" onclick="clearScope()" style="display:none">Clear filters</button>
       <span class="page-info" id="scope-note" style="margin-left:auto"></span>
     </div>
-    
+    <div id="odo-note" style="display:none;font-size:12px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:7px 12px;margin:-6px 0 14px"></div>
+
     <!-- KPI ROW -->
     <div class="kpi-row">
       <div class="kpi">
@@ -297,10 +302,18 @@ tr:hover td { background: var(--bg); }
     <div class="card">
       <div class="card-hd">
         <h2>Part category summary</h2>
-        <span class="sub">Verdict = replacements per 1 lakh km run, test vs OEM (running parts included) · Replacement KM = average km at replacement, replaced parts only</span>
+        <span class="sub">Verdict = how often the part gets replaced for the km it has run, test vs OEM (running parts included) · Replacement KM = average km at replacement, replaced parts only</span>
       </div>
       <div id="summary-body">
         <div class="loading"><div class="spin"></div> Loading summary…</div>
+      </div>
+      <div id="verdict-legend" style="display:flex;flex-wrap:wrap;gap:8px 18px;padding:10px 16px 12px;border-top:1px solid var(--border);font-size:12px;color:var(--text2,#475569);line-height:1.5">
+        <span><b>How to read the verdict</b> (test part vs OEM part, for the same km run):</span>
+        <span><span class="pill p-green">Better</span> test is replaced at least 20% less often</span>
+        <span><span class="pill p-blue">≈ Similar</span> about as often as OEM (between 20% less and 25% more)</span>
+        <span><span class="pill p-red">Worse</span> test is replaced at least 25% more often</span>
+        <span><span class="pill p-amber">Collecting</span> too early: needs 3 test replacements, or enough km for OEM to have had 3</span>
+        <span><span class="pill p-gray">No OEM benchmark</span> OEM has fewer than 5 replacements to compare with</span>
       </div>
     </div>
 
@@ -538,13 +551,16 @@ function normalise(r) {
     current_odo: r.current_odo ? +r.current_odo : null,
     status: r.status,
     repair_count: +(r.repair_count) || 0,
-    dms_cat: r.dms_cat || null
+    dms_cat: r.dms_cat || null,
+    synced_at: r.synced_at || null,
+    // odometer reset: replaced, but the odometer at replacement is LOWER than at fitting, so km on part cannot be trusted
+    odo_reset: r.status === 'Replaced' && r.km_at_replacement != null && r.km_at_fitment != null && +r.km_at_replacement < +r.km_at_fitment
   };
 }
 
 async function fetchPage(offset, limit) {
   const res = await fetch(
-    SB_URL + `/rest/v1/parts_dashboard_cache?select=row_type,chassis_number,reg_number,part_category,part_name,vendor,city,hub,fitted_by,fitted_date,km_at_fitment,replacement_date,km_at_replacement,km_on_part,status,current_odo,repair_count,dms_cat&order=id&offset=${offset}&limit=${limit}`,
+    SB_URL + `/rest/v1/parts_dashboard_cache?select=row_type,chassis_number,reg_number,part_category,part_name,vendor,city,hub,fitted_by,fitted_date,km_at_fitment,replacement_date,km_at_replacement,km_on_part,status,current_odo,repair_count,dms_cat,synced_at&order=id&offset=${offset}&limit=${limit}`,
     { headers: { ...HEADS, 'Accept': 'application/json', 'Range-Unit': 'items', 'Range': `${offset}-${offset+limit-1}` } }
   );
   if (!res.ok) throw new Error(await res.text());
@@ -582,10 +598,15 @@ async function loadAll() {
 
     applyFilters();
     populateRawFilterDims();
-    const ts = new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+    // the numbers come from a saved copy that is rebuilt once a day: show when that copy was built, not when the page was opened
+    const built = allRows.reduce((m, r) => (r.synced_at && r.synced_at > m) ? r.synced_at : m, '');
     const lr = document.getElementById('last-refresh');
-    if (lr) lr.textContent = 'Updated ' + ts;
-    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="ti ti-refresh" style="font-size:12px;margin-right:4px"></i>Refresh'; }
+    if (lr) {
+      const when = built ? new Date(built).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }) : null;
+      lr.textContent = when ? 'Data as of ' + when + ' · rebuilt daily at 8:15 am' : 'Rebuilt daily at 8:15 am';
+      lr.title = 'This page shows a saved copy of the data. It is rebuilt once a day at 8:15 am IST, so today\'s job cards appear tomorrow.';
+    }
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="ti ti-refresh" style="font-size:12px;margin-right:4px"></i>Reload'; }
   } catch(e) {
     document.getElementById('summary-body').innerHTML = `<div class="err">Error: ${e.message}</div>`;
     document.getElementById('raw-body').innerHTML = '';
@@ -630,7 +651,7 @@ function drillTo(cat, vendor) {
 function clearDrill() { drill = null; applyFilters(); }
 let scoped = null;   // set by applyFilters(); null until the first load
 function clearScope() {
-  ['f-city', 'f-part', 'f-vendor', 'f-fitted-by'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; });
+  ['f-city', 'f-part', 'f-vendor', 'f-fitted-by', 'f-odo'].forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; });
   applyFilters();
 }
 function applyFilters() {
@@ -639,6 +660,7 @@ function applyFilters() {
   const vendor   = document.getElementById('f-vendor').value;
   const status   = document.getElementById('f-status').value;
   const fittedBy = document.getElementById('f-fitted-by').value;
+  const noReset  = document.getElementById('f-odo').value === 'exclude';
   const search   = document.getElementById('search').value.toLowerCase();
   const sort     = document.getElementById('f-sort').value;
 
@@ -650,6 +672,7 @@ function applyFilters() {
     if (vendor   && r.vendor !== vendor) return false;
     if (status   && r.status !== status) return false;
     if (fittedBy && r.fitted_by !== fittedBy) return false;
+    if (noReset && r.odo_reset) return false;
     if (search && !r.reg_number.toLowerCase().includes(search) && !r.chassis_number.toLowerCase().includes(search)) return false;
     return true;
   });
@@ -666,6 +689,7 @@ function applyFilters() {
   // Scope used by the KPIs and summary: city / part / vendor / fitted-by (not search, status or sort).
   // OEM comparison rows follow city and part only, since they have no vendor or fitter.
   scoped = allRows.filter(r => {
+    if (noReset && r.odo_reset) return false;
     if (city && r.city !== city) return false;
     if (part && r.part_category !== part) return false;
     if (r.type === 'Test') {
@@ -674,11 +698,26 @@ function applyFilters() {
     }
     return true;
   });
-  const active = [city, part, vendor, fittedBy].filter(Boolean);
+  const active = [city, part, vendor, fittedBy, noReset ? 'No odometer resets' : ''].filter(Boolean);
   const cl = document.getElementById('f-clear'); if (cl) cl.style.display = active.length ? '' : 'none';
   const sn = document.getElementById('scope-note'); if (sn) sn.textContent = active.length ? 'Showing: ' + active.join(' · ') : '';
   const chip = document.getElementById('drill-chip');
   if (chip) chip.innerHTML = drill ? `<button type="button" onclick="clearDrill()" style="margin-left:10px;font-size:11px;font-weight:600;border:1px solid var(--border);background:#eef2ff;color:#3730a3;border-radius:12px;padding:3px 10px;cursor:pointer">${drill.cat} · ${drill.vendor} ✕</button>` : '';
+  // how many replaced parts in this view have an unreliable km (odometer lower at replacement than at fitting)
+  const oNote = document.getElementById('odo-note');
+  if (oNote) {
+    const base = allRows.filter(r => {
+      if (city && r.city !== city) return false;
+      if (part && r.part_category !== part) return false;
+      if (r.type === 'Test') { if (vendor && r.vendor !== vendor) return false; if (fittedBy && r.fitted_by !== fittedBy) return false; }
+      return true;
+    });
+    const n = base.filter(r => r.odo_reset).length, repl = base.filter(r => r.status === 'Replaced').length;
+    if (n) {
+      oNote.style.display = '';
+      oNote.innerHTML = `<b>${n.toLocaleString('en-IN')} of ${repl.toLocaleString('en-IN')} replaced parts</b> show a lower odometer at replacement than at fitting (the odometer was reset), so their km is not reliable. ` + (noReset ? 'They are left out of the numbers below.' : 'They are still counted below. Use the Odometer filter to leave them out.');
+    } else oNote.style.display = 'none';
+  }
   currentPage = 1;
   renderKpis();
   renderSummary();
@@ -687,7 +726,7 @@ function applyFilters() {
 }
 
 // ─── VERDICT ─────────────────────────────────────────────────
-// Compares replacements per 1 lakh (100,000) km run (every km counts, running parts included),
+// Compares how often a part is replaced for the km it has run (every km counts, running parts included),
 // instead of the old "avg km at replacement", which ignored parts still running.
 // A verdict is shown only once there is enough evidence: the test part has had 3+
 // replacements, or has run enough km that OEM's rate would predict 3+ replacements.
@@ -717,7 +756,7 @@ function verdictPill(v) {
   if (v.key === 'worse') return `<span class="pill p-red"><i class="ti ti-trending-down" aria-hidden="true"></i> Worse · ${v.ratio.toFixed(1)}× more replacements</span>`;
   return `<span class="pill p-blue">≈ Similar to OEM</span>`;
 }
-const rateFmt = x => x == null ? '—' : x.toFixed(1);
+const kmPerRepl = (km, n) => n ? Math.round(km / n).toLocaleString('en-IN') + ' km' : 'none yet';   // plain wording: km run for each replacement
 
 function renderKpis() {
   const test = (scoped || allRows).filter(r => r.type === 'Test');
@@ -875,7 +914,7 @@ function renderSummary() {
           </div>
         </div>
       </td>
-      <td title="Replacements per 1 lakh km run (running parts included): Test ${rateFmt(pv.tRate)}, OEM ${rateFmt(pv.oRate)}">${verdict}</td>
+      <td title="Km run for each replacement (running parts included). Test: ${kmPerRepl(pv.tKm, pv.tR)} per replacement. OEM: ${kmPerRepl(pv.oKm, pv.oR)} per replacement.">${verdict}</td>
     </tr>`;
   });
 
@@ -1011,7 +1050,7 @@ function renderRaw() {
       <td style="font-family:var(--mono);color:var(--text2)">${r.current_odo ? r.current_odo.toLocaleString() : '—'}</td>
       <td style="font-weight:600;font-family:var(--mono);color:${kmColor}">${r.km_on_part != null ? r.km_on_part.toLocaleString() : '—'}</td>
       <td>${fmtDate(r.replacement_date)}</td>
-      <td style="font-family:var(--mono)">${r.km_at_replacement ? r.km_at_replacement.toLocaleString() : '—'}</td>
+      <td style="font-family:var(--mono)">${r.km_at_replacement ? r.km_at_replacement.toLocaleString() : '—'}${r.odo_reset ? ' <span class="pill p-amber" style="font-size:10px" title="Odometer at replacement is lower than at fitting (odometer reset): km on part is not reliable">Odometer reset</span>' : ''}</td>
       <td>${stPill}</td>
     </tr>`;
   });
